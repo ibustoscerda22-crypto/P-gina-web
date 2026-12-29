@@ -79,12 +79,17 @@ function pintarModo() {
 /* ---------- catálogo ---------- */
 const sinT = s => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 let abierta = 'Protección', origen = 'cat';
-function tarjeta(c) { const m = 38 / Math.max(c.w, c.h, 40); return `<button class="comp" id="k-${esc(c.id)}" data-a="elegir" data-v="${esc(c.id)}" aria-pressed="${modo?.t === 'poner' && modo.ref === c.id}"><span class="mini" aria-hidden="true"><i style="width:${Math.max(4, c.w * m)}px;height:${Math.max(4, c.h * m)}px"></i></span><div>${esc(c.name)}<small>${esc([c.brand, c.estr ? '' : `${nn(c.w)} mm`, mallas.has(c.id) ? 'modelo 3D real' : ''].filter(Boolean).join(' · '))}</small></div></button>`; }
+const FOTOS = new Map(); let turno = 0;
+const claveFoto = c => [c.id, c.w, c.h, c.d, c.name, c.brand, c.code, mallas.get(c.id)?.de || mallas.has(c.id)].join('|');
+function fotos() { // dibuja de a una las fotos de las tarjetas a la vista
+  if (turno || !V) return; const f = () => { turno = 0; const t0 = performance.now(); for (const e of document.querySelectorAll('.comp .mini[data-foto]')) { const b = e.getBoundingClientRect(); if (!b.height || b.top > innerHeight + 200 || b.bottom < -200) continue; if (performance.now() - t0 > 12) { turno = setTimeout(f, 30); return; } const c = cat.get(e.dataset.foto); e.removeAttribute('data-foto'); if (!c) continue; try { const k = claveFoto(c); if (!FOTOS.has(k)) FOTOS.set(k, V.miniatura(c, mallas)); e.innerHTML = `<img alt="" src="${FOTOS.get(k)}">`; } catch { } } }; turno = setTimeout(f, 30);
+}
+function tarjeta(c) { const m = 38 / Math.max(c.w, c.h, 40), im = FOTOS.get(claveFoto(c)); return `<button class="comp" id="k-${esc(c.id)}" data-a="elegir" data-v="${esc(c.id)}" aria-pressed="${modo?.t === 'poner' && modo.ref === c.id}"><span class="mini" aria-hidden="true" ${im ? '' : `data-foto="${esc(c.id)}"`}>${im ? `<img alt="" src="${im}">` : `<i style="width:${Math.max(4, c.w * m)}px;height:${Math.max(4, c.h * m)}px"></i>`}</span><div>${esc(c.name)}<small>${esc([c.brand, codigo(c, c.def)].filter(Boolean).join(' '))}</small><small>${esc([c.estr ? '' : `${nn(c.w)} mm`, mallas.has(c.id) ? c.propio ? '3D propio' : '3D del fabricante' : ''].filter(Boolean).join(' · '))}</small></div></button>`; }
 const restan = b => Math.max(0, b.cant - P.items.filter(i => i.bom === b.id).length);
 function pintarCat() {
   const y = $('#cat').scrollTop, foco = document.activeElement?.id, q = sinT(busca.trim()), todos = [...cat.values()];
   let h = `<div class="cabcat"><div class="seg"><button class="bt" id="o-cat" data-a="origen" data-v="cat" aria-pressed="${origen === 'cat'}">Catálogo</button><button class="bt" id="o-bom" data-a="origen" data-v="bom" aria-pressed="${origen === 'bom'}">BOM${P.bom.length ? ` (${P.bom.filter(b => b.ref && restan(b)).length})` : ''}</button></div>${origen === 'cat' ? `<input class="in" id="buscar" type="search" placeholder="Buscar componente o código" aria-label="Buscar componente o código" value="${esc(busca)}">` : ''}</div><div id="cat-lista">`;
-  h += origen === 'cat' ? listaCat(q, todos) : listaBom(); $('#cat').innerHTML = h + '</div>'; $('#cat').scrollTop = y; if (foco && $('#cat').querySelector('#' + CSS.escape(foco))) document.getElementById(foco).focus({ preventScroll: true });
+  h += origen === 'cat' ? listaCat(q, todos) : listaBom(); $('#cat').innerHTML = h + '</div>'; $('#cat').scrollTop = y; fotos(); if (foco && $('#cat').querySelector('#' + CSS.escape(foco))) document.getElementById(foco).focus({ preventScroll: true });
 }
 function listaCat(q, todos) {
   if (q) { const r = todos.filter(c => sinT(`${c.name} ${c.desc} ${c.brand} ${c.code}`).includes(q)); return r.length ? r.map(tarjeta).join('') : `<p class="nota">Nada coincide con «${esc(busca)}».</p><button class="bt" id="nuevo-c" data-a="nuevoComp">Crear componente</button>`; }
@@ -211,7 +216,7 @@ function eventos() {
   addEventListener('pointerup', e => { const s = sac; sac = null; if (s?.on) { saltar = true; setTimeout(() => { saltar = false; }); if (vista.dentro(e.clientX, e.clientY) && modo?.t === 'poner') { const c = cat.get(modo.ref); poner(modo.ref, destino(c, vista.punto(e.clientX, e.clientY, zDe(c))), 1, bomDe()); } } });
 }
 let saltar = false;
-function panelMovil(k) { panel = k; for (const p of ['cat', 'prop']) { $('#' + p).classList.toggle('abierto', p === k); $('#pie-' + p).setAttribute('aria-pressed', p === k); } }
+function panelMovil(k) { panel = k; for (const p of ['cat', 'prop']) { $('#' + p).classList.toggle('abierto', p === k); $('#pie-' + p).setAttribute('aria-pressed', p === k); } fotos(); }
 
 /* ---------- plano ---------- */
 const hacerPlano = () => hojas ||= plano(P, cat, A, R, hoy(), T);
@@ -299,7 +304,8 @@ const X = {
 };
 const ej = () => { const p = ejemplo(cat); for (const w of p.wires) w.ac = true; return p; };
 document.addEventListener('click', e => { if (saltar) return; const b = e.target.closest('[data-a]'); if (b && !b.disabled) X[b.dataset.a]?.(b.dataset.v, b); });
-document.addEventListener('toggle', e => { const k = e.target.dataset?.cat; if (k && e.target.open && e.target.isConnected) { abierta = k; for (const d of document.querySelectorAll('#cat details[open]')) if (d !== e.target) d.open = false; } }, true);
+document.addEventListener('scroll', () => fotos(), true);
+document.addEventListener('toggle', e => { fotos(); const k = e.target.dataset?.cat; if (k && e.target.open && e.target.isConnected) { abierta = k; for (const d of document.querySelectorAll('#cat details[open]')) if (d !== e.target) d.open = false; } }, true);
 document.addEventListener('input', e => { if (e.target.id === 'buscar') { busca = e.target.value; $('#cat-lista').innerHTML = listaCat(sinT(busca.trim()), [...cat.values()]); } });
 document.addEventListener('submit', e => { e.preventDefault(); if (e.target.id === 'fd') buscarDrive($('#d-q').value); });
 document.addEventListener('change', async e => {

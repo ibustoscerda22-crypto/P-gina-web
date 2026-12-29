@@ -15,11 +15,25 @@ export function localTerms(c) {
   const key = c.id + '|' + c.w + '|' + c.h + '|' + c.d + '|' + c.top + '|' + c.bot;
   if (memoT.has(key)) return memoT.get(key);
   const out = [];
+  const pon = (id, x, y, z, s, v) => out.push({ id, x, y, z, s, v }); // v = por dónde sale el cable del borne
+  if (c.kind === 'ptfix') { // va vertical: dos columnas de 9 y la entrada de 6 mm² arriba
+    pon('a', -7, 23.4, c.d, 1, [-1, 8, 6]);
+    for (const [ls, k] of [[c.top.slice(1), -1], [c.bot, 1]]) ls.forEach((id, i) => { const y = 16.6 - i * 4.9, s = i < 5 ? 1 : -1, n = s > 0 ? i : 8 - i; pon(id, k * 7, y, c.d, s, [k * (2 + n * 2.1), s * 4, 6 + n * .8]); });
+    memoT.set(key, out); return out;
+  }
+  if (c.kind === 'psu' && c.id !== 'psasi' && !c.propio) { // conectores enchufables en el frente
+    c.top.forEach((id, i) => pon(id, 16 - c.w / 2, i < 4 ? 55 - i * 5.2 : 23 - (i - 4) * 4.4, c.d + 4, 1, [i * 1.9 - 4, 7, 5 + i * .6]));
+    c.bot.forEach((id, i, a) => pon(id, 16 - c.w / 2, -28 - i * (a.length > 3 ? 6 : 8), c.d + 4, -1, [3 - i * 2.4, -7, 7 - i * .7])); memoT.set(key, out); return out;
+  }
+  if (c.kind === 'rep') { // barras escalonadas
+    c.top.forEach((id, i) => pon(id, -52, 30 - i * 20, c.d * .5 + 8, 1, [i * 2.4 - 4, 8, 6 + i])); c.bot.forEach((id, i) => { const f = Math.floor(i / 14), k = i % 14; pon(id, -42 + k * 7.6 + f * 1.2, 30 - f * 20, c.d * .5 + 8, -1, [0, -8, 8 - f]); }); memoT.set(key, out); return out;
+  }
   const fila = (ls, s) => {
     const n = ls.length; if (!n) return;
     const filas = c.dosfilas ? n : n > 10 && c.w / n < 5 ? 2 : 1; // muchos bornes: se escalonan
     ls.forEach((id, i) => {
       let x, y = s * (c.h / 2 - Math.min(9, c.h * .16)), z = Math.min(c.d * .62, c.d - 6);
+      if (c.kind === 'borne' || c.kind === 'fusb') { y = s * (c.h / 2 - 5.5); z = Math.min(34, c.d * .86); } else if (c.kind === 'switch') { x *= .55; y = c.h / 2 + 7; z = c.d * .66; } else if (c.kind === 'vdf') y = s * (c.h / 2 - 1);
       if (c.dosfilas) { x = 0; z = c.d * (.35 + .5 * i / Math.max(1, n - 1)); y = s * (c.h / 2 - 4); }
       else {
         const m = Math.ceil(n / filas), f = Math.floor(i / m), k = i % m, q = filas > 1 && f === filas - 1 ? n - m * f : m;
@@ -34,7 +48,7 @@ export function localTerms(c) {
 }
 export function termPos(P, it, c, tid) {
   const t = localTerms(c).find(t => t.id === tid); if (!t) return null;
-  const p = itemPos(P, it, c); return { x: p.x + t.x, y: p.y + t.y, z: c.mount === 'door' ? P.enc.d - 64 : p.z + t.z, s: c.mount === 'field' ? 1 : t.s };
+  const p = itemPos(P, it, c); return { x: p.x + t.x, y: p.y + t.y, z: c.mount === 'door' ? P.enc.d - 64 : p.z + t.z, v: t.v, s: c.mount === 'field' ? 1 : t.s };
 }
 export const K = (i, t) => i + '|' + t;
 export const unK = k => { const j = k.indexOf('|'); return [k.slice(0, j), k.slice(j + 1)]; };
@@ -128,7 +142,8 @@ export function rutear(P, cat) {
     const [ia, ta] = unK(w.a), [ib, tb] = unK(w.b), A = byId.get(ia), B = byId.get(ib); if (!A || !B) return;
     const ca = cat.get(A.ref), cb = cat.get(B.ref), p = ca && termPos(P, A, ca, ta), q = cb && termPos(P, B, cb, tb); if (!p || !q) return;
     const f1 = (wi * .618034) % 1, f2 = (wi * .381966 + .17) % 1;
-    const E = entrada(p), F = entrada(q); let mid = [], usados = [];
+    const sale = t => t.v ? [t.x + t.v[0], t.y + t.v[1], t.z + t.v[2]] : [t.x, t.y + t.s * 9, t.z + 2], ps = sale(p), qs = sale(q);
+    const E = entrada({ ...p, x: ps[0] }), F = entrada({ ...q, x: qs[0] }); let mid = [], usados = [];
     if (E && F) {
       if (E.d === F.d) { mid = [[E.x, E.y, E.d], [F.x, F.y, F.d]]; usados = [E.d]; }
       else {
@@ -139,17 +154,17 @@ export function rutear(P, cat) {
         if (best >= 0) { const pts = []; for (let u = best; u !== undefined; u = prev[u]) pts.unshift(nodes[u]); mid = [[E.x, E.y, E.d], ...pts.map(n => [n.x, n.y, null, n]), [F.x, F.y, F.d]]; const s = new Set([E.d, F.d]); for (let i = 1; i < pts.length; i++) { const a = pts[i - 1], b = pts[i], d = a.h === b.h ? a.h : a.v === b.v ? a.v : null; if (d) s.add(P.ducts.find(x => x.id === d)); } usados = [...s]; }
       }
     }
-    const pts = [[p.x, p.y, p.z]]; const sal = 9;
+    const pts = [[p.x, p.y, p.z]];
     const lz = d => 7 + f2 * Math.max(4, (d?.h || 60) - 18), off = d => (f1 - .5) * Math.max(0, (d?.w || 40) - 10);
-    pts.push([p.x, p.y + p.s * sal, p.z + 2]);
+    pts.push(ps);
     if (mid.length) {
       const z = lz(usados[0]), o = off(usados[0]);
       const m = mid.map(([x, y, d, n]) => n ? [x + o, y + o] : d.o === 'h' ? [x, y + o] : [x + o, y]);
       const cruza = (P0, X, Y, d) => d.o === 'h' ? [X, P0[1] < Y ? d.y - 4 : d.y + d.w + 4] : [P0[0] < X ? d.x - 4 : d.x + d.w + 4, Y];
-      const e = cruza(pts[1], ...m[0], mid[0][2]), last = m.length - 1, qv = [q.x, q.y + q.s * sal], g = cruza(qv, ...m[last], mid[last][2]);
+      const e = cruza(pts[1], ...m[0], mid[0][2]), last = m.length - 1, qv = qs, g = cruza(qv, ...m[last], mid[last][2]);
       pts.push([e[0], e[1], Math.max(z, p.z * .75)]); m.forEach(([x, y]) => pts.push([x, y, z])); pts.push([g[0], g[1], Math.max(z, q.z * .75)]);
     } else if (Math.abs(p.x - q.x) + Math.abs(p.y - q.y) > 30) pts.push([p.x, (p.y + p.s * 25 + q.y + q.s * 25) / 2, Math.max(p.z, q.z)], [q.x, (p.y + p.s * 25 + q.y + q.s * 25) / 2, Math.max(p.z, q.z)]);
-    pts.push([q.x, q.y + q.s * sal, q.z + 2], [q.x, q.y, q.z]);
+    pts.push(qs, [q.x, q.y, q.z]);
     const pp = pts.filter((a, i) => !i || Math.hypot(a[0] - pts[i - 1][0], a[1] - pts[i - 1][1], a[2] - pts[i - 1][2]) > .5);
     let L = 0; for (let i = 1; i < pp.length; i++) L += Math.hypot(pp[i][0] - pp[i - 1][0], pp[i][1] - pp[i - 1][1], pp[i][2] - pp[i - 1][2]);
     const campo = ca.mount === 'field' ? A : cb.mount === 'field' ? B : null;

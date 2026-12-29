@@ -4,6 +4,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { localTerms, RAILH, nomItem } from './electrico.js';
 import { rating, COL } from './catalogo.js';
+import { Lienzo, F } from './frentes.js';
 
 const MAT = new Map();
 export function mat(c, o = {}) { const k = c + JSON.stringify(o); if (!MAT.has(k)) MAT.set(k, new THREE.MeshStandardMaterial({ color: c, roughness: .62, metalness: 0, ...o })); return MAT.get(k); }
@@ -24,48 +25,77 @@ const modular = (h, d, n = .5) => { const a = h / 2, s = d * .64, k = h * n / 2;
 const GR = '#e3e5e8', OSC = '#2b3038';
 const B = {
   modular(p, c, o) {
-    const w = c.w - .4, k = c.d; p.perfil(modular(c.h, k), w, GR);
-    const n = c.poles || 1, pw = w / n;
-    if (c.kind === 'pfus') p.perfil([[k * .5, -20], [k + 2, -16], [k + 6, 12], [k * .7, 21]], w - 4, '#f3f4f5');
-    else if (c.kind === 'sec') { p.caja(w * .8, 30, 4, 0, 0, k, '#f2c500', 2); p.cil(9, 6, 0, 0, k + 4, '#c81e25'); p.caja(9, 30, 9, 0, 0, k + 8, '#c81e25', 2); }
-    else if (c.kind === 'gmot') { p.cil(9, 7, 0, 3, k, OSC); p.caja(4, 16, 4, 0, 3, k + 7, '#f3f4f5', 1); p.cil(4, 1.5, 0, -14, k, '#1f5fd0'); }
-    else { for (let i = 0; i < n; i++) p.caja(pw * .5, 13, 9, -w / 2 + pw * (i + .5), -3, k - 1, OSC, 1.5); }
+    const w = c.w - .4, k = c.d; if (c.kind === 'sec') { p.perfil([[0, -c.h / 2], [k * .62, -c.h / 2], [k * .62, -c.h * .36], [k * .8, -c.h * .34], [k * .8, c.h * .34], [k * .62, c.h * .36], [k * .62, c.h / 2], [0, c.h / 2]], w, '#5a6068'); p.caja(w - 6, c.h * .66, 1, 0, 0, k * .8 - .4, '#f2c500', 2); p.cil(12, 5, 0, 0, k * .8, '#c81e25', 'z', {}, 32); p.caja(10, 33, 9, 0, 0, k * .8 + 4, '#c81e25', 2.5); p.cil(3.2, .5, 0, -11, k * .8 + 13, '#5d0d12'); }
+    else { p.perfil(modular(c.h, k), w, GR); const n = c.poles || 1, pw = w / n; if (c.kind === 'pfus') p.perfil([[k * .5, -20], [k + 2, -16], [k + 6, 12], [k * .7, 21]], w - 4, '#f3f4f5'); else for (let i = 0; i < n; i++) p.caja(pw * .5, 13, 9, -w / 2 + pw * (i + .5), -11, k - 1, OSC, 1.5); }
     this.bocas(p, c);
   },
   bocas(p, c) { for (const t of localTerms(c)) { const r = Math.min(3.2, c.w / 8); p.cil(r, 1.2, t.x, t.y - t.s * 4, c.d * .64 - .4, '#6d747d', 'z', METAL, 12); } },
-  spd(p, c) { p.perfil(modular(c.h, c.d, .62), c.w - .4, GR); for (let i = 0; i < 4; i++) p.caja(14, 38, 3, -27 + 18 * i, 0, c.d - 1, '#3aa33a', 1); this.bocas(p, c); },
+  spd(p, c) { p.perfil(modular(c.h, c.d, .62), c.w - .4, GR); for (let i = 0; i < 4; i++) { p.caja(16.6, 25, 4, -27 + 18 * i, -13.5, c.d - .5, '#f4f5f5', 1); p.caja(7, 4, .6, -27 + 18 * i, -8, c.d + 3.4, '#3fb35a', .2); p.caja(12, 1.2, .8, -27 + 18 * i, -22, c.d + 3.2, '#9aa1a8', .1); } this.bocas(p, c); },
   borne(p, c, it) {
-    const col = c.col === 'pe' ? '#5aa637' : c.col === 'azul' ? '#3f7fd6' : c.kind === 'fusb' ? '#3a3f47' : '#9ba1a8', a = c.h / 2, d = c.d; p.perfil([[0, -a * .55], [d * .45, -a], [d * .86, -a * .8], [d, -a * .35], [d, a * .35], [d * .86, a * .8], [d * .45, a], [0, a * .55]], c.w - .25, col);
-    if (c.col === 'pe') p.caja(c.w * .4, c.h * .5, .8, 0, 0, d, '#f2c500', .1);
-    for (const s of [-1, 1]) { p.caja(c.w * .55, 4, 1, 0, s * a * .62, d * .9, '#f07d1a', .2); }
-    if (c.kind === 'fusb') { p.caja(c.w - .8, c.h * .42, 9, 0, 0, d, '#22262d', .6); p.cil(.9, 1, 0, 7, d + 9, '#ff5140', 'z', { emissive: '#7a1008' }, 8); } else p.caja(c.w * .7, 5, .8, 0, 0, d, '#f7f7f5', .1);
+    const fu = c.kind === 'fusb', col = c.col === 'pe' ? '#4f9d3a' : c.col === 'azul' ? '#2f6fc4' : '#8f959b', a = c.h / 2, d = c.d, u = fu ? d * .8 : d, m = [[0, 10], [4, a - 4], [d * .35, a - 2.5], [d * .5, a], [u * .82, a], [u * .97, a - 3], [u * .97, a * .56], [u * .84, a * .52], [u * .84, a * .36], [u * .95, a * .34], [u * .95, a * .28], [u * .84, a * .26], [u * .84, 4], [u, 3.6], [u, 0]];
+    p.perfil([...m.slice(0, -1).map(([z, y]) => [z, -y]), ...m.slice(0, -1).reverse()], c.w - .25, col); if (c.col === 'pe') p.caja(c.w * .4, 9, .6, 0, 0, u, '#f2c500', .1);
+    for (const s of [-1, 1]) { p.caja(c.w * .62, 4.4, 3, 0, s * (a * .66), u * .97 - 1.6, '#f07d1a', .3); p.cil(Math.min(1.9, c.w * .32), .6, 0, s * (a - 5.2), u * .9, '#1b1d21', 'z', {}, 12); }
+    if (fu) { p.caja(c.w - .9, c.h * .5, d - u + 6, 0, 0, u * .84, '#23272d', .8); p.caja(c.w - 1.6, 5, 5, 0, -c.h * .2, d - 1, '#23272d', .8); p.cil(1, .8, 0, 11, d - .1, '#ff5140', 'z', { emissive: '#c01c10' }, 10); } else p.caja(c.w * .82, 6.4, .9, 0, 0, u - .2, '#f7f7f5', .1);
   },
-  tope(p, c) { p.perfil([[0, -14], [22, -c.h / 2], [c.d, -12], [c.d, 12], [22, c.h / 2], [0, 14]], c.w - .3, '#b4b9bf'); p.cil(2, 1, 0, 0, c.d, '#6d747d', 'z', METAL, 10); },
-  acom(p, c) { const n = c.top.length, w = c.w / n; c.top.forEach((t, i) => { const col = t === 'PE' ? '#5aa637' : t === 'N' ? '#3f7fd6' : '#8d939b', x = -c.w / 2 + w * (i + .5), a = c.h / 2, d = c.d; p.perfil([[0, -a * .6], [d * .5, -a], [d, -a * .6], [d, a * .6], [d * .5, a], [0, a * .6]], w - .4, col, x); for (const s of [-1, 1]) p.cil(2.6, 1, x, s * 15, d - .5, '#6d747d', 'z', METAL, 12); if (t === 'PE') p.caja(w * .3, 24, .6, x, 0, d, '#f2c500', .1); }); },
-  ptfix(p, c, it) { const col = { rojo: '#cf2b2f', azul: '#3f7fd6', verde: '#5aa637', gris: '#9ba1a8' }[it?.o?.color] || '#9ba1a8'; p.caja(c.w - .4, c.h, c.d - 6, 0, 0, 6, col, 1.5); p.caja(c.w * .5, 30, 6, 0, 0, 0, '#5d646d', 1); for (const t of localTerms(c)) { p.cil(1.9, .8, t.x, t.y - t.s * 2, c.d - .5, '#20242a', 'z', {}, 10); p.caja(2.6, 5, 1.2, t.x, t.y - t.s * 9, c.d - .2, '#f07d1a', .2); } },
-  rep(p, c) { p.caja(c.w - .4, c.h, c.d * .5, 0, 0, 0, GR, 2); const n = 4; for (let i = 0; i < n; i++) p.caja(c.w * .86, 9, 6, 0, 30 - i * 20, c.d * .5, '#c98f45', .6, METAL); for (const t of localTerms(c)) p.cil(1.8, 2, t.x, t.y - t.s * 5, c.d * .62, '#7f868e', 'z', METAL, 10); const g = new THREE.BoxGeometry(c.w - 1, c.h - 6, c.d * .5 - 1); g.translate(0, 0, c.d * .75); p.add(g, '#cfe2f3', { transparent: true, opacity: .22, depthWrite: false }); },
+  tope(p, c) { p.perfil([[0, -14], [6, -c.h / 2], [22, -c.h / 2], [c.d, -14], [c.d, 14], [22, c.h / 2], [6, c.h / 2], [0, 14]], c.w - .3, '#9aa0a6'); p.cil(2.6, .8, 0, 0, c.d + .2, '#6d747d', 'z', METAL, 14); p.caja(.7, 4, .3, 0, 0, c.d + 1, '#33383f', .05); p.caja(c.w * .7, 6, .7, 0, 9, c.d + .2, '#f7f7f5', .1); },
+  acom(p, c) { const n = c.top.length, w = c.w / n; c.top.forEach((t, i) => { const col = t === 'PE' ? '#5aa637' : t === 'N' ? '#3f7fd6' : '#8d939b', x = -c.w / 2 + w * (i + .5), a = c.h / 2, d = c.d; p.perfil([[0, -a * .6], [d * .5, -a], [d, -a * .6], [d, a * .6], [d * .5, a], [0, a * .6]], w - .4, col, x); for (const s of [-1, 1]) p.cil(2.6, 1, x, s * 15, d + .1, '#6d747d', 'z', METAL, 12); if (t === 'PE') p.caja(w * .3, 24, .6, x, 0, d + .3, '#f2c500', .1); }); },
+  ptfix(p, c, it) {
+    const col = { rojo: '#c9272c', azul: '#2f6fc4', verde: '#4f9d3a', gris: '#a4aaaf' }[it?.o?.color] || '#a4aaaf', d = c.d; p.caja(c.w - .4, c.h, d - 7, 0, 0, 5, col, 1); p.caja(c.w - 1.6, c.h - 1.6, 2.4, 0, 0, d - 2.5, col, .8); p.caja(c.w * .5, 30, 6, 0, 0, 0, '#5d646d', 1);
+    for (const t of localTerms(c)) { const g = t.id === 'a', k = Math.sign(t.x); p.cil(g ? 2.6 : 1.8, .5, t.x + k * (g ? 1.6 : 3.4), t.y, d - .3, '#17191d', 'z', {}, 14); p.caja(g ? 5.6 : 4.2, g ? 4.6 : 3.2, 2, t.x - k * (g ? 3 : 1.6), t.y, d - .8, '#f07d1a', .4); p.caja(g ? 3 : 2, .5, .3, t.x - k * (g ? 3 : 1.6), t.y, d + 1.2, '#8f4305', .05); }
+  },
+  rep(p, c) {
+    const { w, h, d } = c, z = d * .5; p.caja(w - .4, h, 16, 0, 0, 0, '#d9dbdc', 2); for (const s of [-1, 1]) p.caja(7, h, d - 1, s * (w / 2 - 3.7), 0, 0, '#d9dbdc', 1.5);
+    for (let i = 0; i < 4; i++) { p.caja(w - 16, 9, 6, 0, 30 - i * 20, z - 4, '#c98f45', .6, METAL); p.caja(w - 14, 1.4, z + 2, 0, 20 - i * 20, 0, '#e9ebec', .2); } for (const t of localTerms(c)) p.cil(t.id[0] === 'L' || t.id === 'N' ? 3.2 : 2.1, 1.4, t.x, t.y, z + 2, '#9aa1a8', 'z', METAL, 10);
+    const g = new THREE.BoxGeometry(w - 14, h - 4, 1.2); g.translate(0, 0, d - .8); p.add(g, '#dcebf7', { transparent: true, opacity: .2, depthWrite: false });
+  },
   barra(p, c) { p.caja(c.w, 12, 4, 0, 0, 18, '#c98f45', .6, METAL); for (const s of [-1, 1]) p.caja(12, 16, 18, s * (c.w / 2 - 8), 0, 0, '#5aa637', 1); for (const t of localTerms(c)) p.cil(3, 4, t.x, 0, 22, '#8b929a', 'z', METAL, 6); },
   psu(p, c) {
-    const { w, h, d } = c; p.caja(w - .6, h, d - 6, 0, 0, 0, '#b9bfc6', 1, { metalness: .35, roughness: .5 }); p.caja(w - 1.4, h - 2, 6, 0, 0, d - 6, '#31363e', 1.4); p.caja(w - 6, h * .3, .8, 0, 0, d, '#f4f5f6', .3);
-    for (const s of [1, -1]) { const L = s > 0 ? c.top : c.bot; p.caja(w - 5, 15, 5, 0, s * (h / 2 - 11), d - 3, '#4c9a44', .8); const m = L.length; L.forEach((_, i) => p.cil(Math.min(2.2, w / m / 3), 1, -w / 2 + w * (i + .5) / m, s * (h / 2 - 11), d + 1.6, '#c9ced4', 'z', METAL, 10)); }
-    p.cil(1.5, 1, w / 2 - 6, h * .22, d, '#48e06a', 'z', { emissive: '#1c7a33' }, 10); for (let i = 0; i < Math.floor(d / 10) - 2; i++) p.caja(w - 8, .8, 4, 0, h / 2, 12 + i * 10, '#6f757d', .1);
+    const { w, h, d } = c, l = -w / 2;
+    if (c.id === 'psasi') { p.caja(w - .6, h, d - 3, 0, 0, 0, '#c2c7cb', 1, { metalness: .4, roughness: .45 }); p.caja(w - 1, h - 2, 3, 0, 0, d - 3, '#1f4470', 1); for (const s of [1, -1]) { const L = s > 0 ? c.top : c.bot, m = L.length; p.caja(w - 8, 13, 6, 0, s * (h / 2 - 9), d - 4, '#23272d', .8); L.forEach((_, i) => p.cil(2.6, .8, l + w * (i + .5) / m, s * (h / 2 - 9), d + 1.7, '#c9ced4', 'z', METAL, 12)); } }
+    else {
+      p.caja(w - .6, h, d - .6, 0, 0, 0, '#dfe4e2', 1.4); const con = (y0, y1, ps) => { p.caja(12, y0 - y1, 6, l + 16, (y0 + y1) / 2, d - .5, '#1d2024', .6); for (const y of ps) { p.cil(1.5, .3, l + 14.2, y, d + 5.4, '#050607', 'z', {}, 12); p.caja(2.4, 2.4, 1, l + 18.6, y, d + 5, '#e8710f', .3); } };
+      con(58.4, 31.4, [55, 49.8, 44.6, 39.4, 34.2]); con(26, 15.6, [23, 18.6]); const n = c.bot.length > 3, q = n ? 6 : 8; con(-28 + q / 2, -28 - q * (c.bot.length - .5), c.bot.map((_, i) => -28 - i * q));
+    }
+    for (const s of [-1, 1]) for (let i = 0; i < Math.floor(d / 7) - 3; i++) p.caja(w - 9, .7, 3.6, 0, s * h / 2, 12 + i * 7, '#7d8583', .1);
   },
-  cont(p, c) { const seg = c.seg, a = c.h / 2, d = c.d; p.perfil([[0, -a], [d * .6, -a], [d * .6, -a * .5], [d, -a * .5], [d, a * .5], [d * .6, a * .5], [d * .6, a], [0, a]], c.w - .4, seg ? '#c5cad0' : '#3a4047'); p.caja(c.w * .7, c.h * .34, 2, 0, 0, d - .5, seg ? '#c81e25' : '#d9dce0', .8); for (const t of localTerms(c)) p.cil(2.6, 1, t.x, t.y - t.s * 3, d * .6 - .3, '#8b929a', 'z', METAL, 12); },
-  rseg(p, c) { const { w, h, d } = c; p.perfil([[0, -h / 2], [d * .75, -h / 2], [d, -h * .3], [d, h * .3], [d * .75, h / 2], [0, h / 2]], w - .4, '#f2c500'); p.caja(w - 1.6, h * .5, 1, 0, 0, d - .3, '#2f353d', .3); for (let i = 0; i < 4; i++) p.cil(Math.min(1.1, w / 9), .8, 0, h * .18 - i * 6, d + .7, i ? '#48e06a' : '#f2c500', 'z', { emissive: i ? '#1c7a33' : '#6b5600' }, 8); for (const s of [-1, 1]) p.caja(w * .7, 9, 2, 0, s * h * .4, d * .86, '#31363e', .4); },
-  rele(p, c) { const { w, h, d } = c; p.perfil([[0, -h / 2], [d * .7, -h / 2], [d * .85, -h * .3], [d * .85, h * .3], [d * .7, h / 2], [0, h / 2]], w - .3, '#50565f'); p.caja(w - .8, h * .3, d * .15, 0, -2, d * .85, c.id === 'ssr' ? '#5d8f3c' : '#e8eaec', .4); p.caja(w - .8, 5, 5, 0, h * .24, d * .82, '#f07d1a', .4); },
+  cont(p, c) {
+    const seg = c.seg, a = c.h / 2, d = c.d, k = '#30353b'; p.perfil([[0, -a], [d * .6, -a], [d * .6, -a * .72], [d * .8, -a * .7], [d * .8, -a * .5], [d, -a * .48], [d, a * .48], [d * .8, a * .5], [d * .8, a * .7], [d * .6, a * .72], [d * .6, a], [0, a]], c.w - .4, k);
+    for (const s of [-1, 1]) for (let i = 0; i < 4; i++) { const x = -c.w * .36 + i * c.w * .24; p.cil(3, .8, x, s * a * .86, d * .6 - .2, '#aab1b9', 'z', METAL, 14); p.caja(4, .8, .3, x, s * a * .86, d * .6 + .6, '#3a3f45', .05); }
+  },
+  rseg(p, c) {
+    const { w, h, d } = c, am = '#f4c800', a = h / 2; p.perfil([[0, -a * .72], [6, -a + 3], [d * .5, -a * .8], [d * .9, -a * .7], [d, -a * .62], [d, a * .62], [d * .9, a * .7], [d * .5, a * .8], [6, a - 3], [0, a * .72]], w - .3, am);
+    for (const s of [-1, 1]) { const n = c.top.length; for (let i = 0; i < n; i++) { const z = d * (.35 + .5 * i / Math.max(1, n - 1)), q = d * .5 / Math.max(1, n - 1) * .9; p.caja(w - 1, 15, q, 0, s * (a - 7.6 - (c.dosfilas ? 0 : 0)), z - q / 2, i % 2 ? '#e6e8e8' : '#cfd3d4', .4); p.cil(Math.min(2, w * .18), .3, 0, s * (a - .1), z, '#23272d', 'y', {}, 10); } }
+  },
+  rele(p, c) {
+    const { w, h, d } = c, wg = c.id === 'ssr', a = h / 2, col = wg ? '#6c7279' : '#9aa09f'; p.perfil([[0, -a * .5], [5, -a], [d * .72, -a], [d * .86, -a * .62], [d * .86, -a * .36], [d, -a * .34], [d, a * .34], [d * .86, a * .36], [d * .86, a * .62], [d * .72, a], [5, a], [0, a * .5]], w - .3, col);
+    for (const s of [-1, 1]) for (const k of [0, 1]) { p.caja(w * .6, 3, 2, 0, s * a * (.72 + .18 * k), d * (.82 - .07 * k), wg ? '#f07d1a' : '#e9ebea', .3); } p.cil(1, .7, 0, a * .3, d - .1, '#48e06a', 'z', { emissive: '#1f9a3f' }, 10);
+  },
   modulo(p, c) {
-    const { w, h, d } = c, bw = c.id === 'gwasi', col = bw ? '#e8b400' : c.plc ? '#4b535d' : '#d4d8dc'; p.caja(w - .4, h, d - 8, 0, 0, 0, col, 1.5); p.caja(w - 6, h * .52, 8, 0, 0, d - 8, bw ? '#30353c' : c.plc ? '#dfe3e7' : '#aeb4bb', 1.5);
-    for (const s of [1, -1]) { const L = s > 0 ? c.top : c.bot; if (!L.length) continue; p.caja(w - 8, 14, 5, 0, s * (h / 2 - 9), d - 9, '#22272e', .8); L.forEach((_, i) => p.cil(Math.min(1.7, w / L.length / 3), .8, -w / 2 + w * (i + .5) / L.length, s * (h / 2 - 9), d - 4.2, '#aab1b9', 'z', METAL, 8)); }
-    for (let i = 0; i < Math.min(16, Math.floor(w / 6)); i++) p.caja(2, 2, .6, -w / 2 + 6 + i * 5.4, h * .17, d, i % 3 ? '#2a7d3e' : '#48e06a', .1, i % 3 ? {} : { emissive: '#1c7a33' });
-    if (bw) p.caja(w * .5, 16, .8, 0, 2, d, '#9fd6e8', .2, { emissive: '#1b4c5c' });
+    const { w, h, d } = c, bw = c.id === 'gwasi', s7 = c.id === 'plc', l = -w / 2, L0 = localTerms(c), por = (s, k, f) => { const L = s > 0 ? c.top : c.bot; if (!L.length) return; L.forEach((_, i) => f(l + w * (i + .5) / L.length, w / L.length, i)); };
+    if (bw) {
+      const pl = '#b9bdbf', AC = { metalness: .55, roughness: .4 }; p.caja(34, h, d - 2, l + 17, 0, 0, pl, .8, AC); p.caja(47, h, d - 1, l + 58.5, 0, 0, pl, 1, AC); p.caja(26, h - 6, d - 10, w / 2 - 13.5, 0, 0, '#23272d', 1); p.caja(25, 66, 8.6, w / 2 - 13, -2, d - 9.6, '#f2c500', .6);
+      for (const y of [24, 4]) this.rj(p, l + 14, y, d); for (const [x, y] of [[l + 5, -50], [l + 29, 50]]) p.cil(2.6, 1, x, y, d - 2, '#8b929a', 'z', METAL, 14);
+      por(1, 0, (x, a) => { p.caja(Math.min(a - 1, 13), 12, 8, x, h / 2 - 8, d - 5, '#23272d', .6); p.caja(5, 3, 1.2, x, h / 2 - 5, d + 2.6, '#f07d1a', .3); }); por(-1, 0, (x, a, i) => { const k = i < 4 ? '#f2c500' : '#23272d'; p.caja(Math.min(a - 1, 13), 12, 8, x, -h / 2 + 8, d - 5, k, .6); p.caja(5, 3, 1.2, x, -h / 2 + 11, d + 2.6, '#f07d1a', .3); p.cil(1.6, .4, x, -h / 2 + 5, d + 2.8, '#0b0d10', 'z', {}, 12); });
+      return;
+    }
+    p.caja(w - .4, h, d - 4, 0, 0, 0, s7 ? '#5a6873' : '#474f59', 1.5); p.caja(w - 1, s7 ? h - 26 : h * .56, 4.4, 0, 0, d - 4.6, s7 ? '#64727f' : '#4b535d', 1);
+    for (const s of [1, -1]) { p.caja(w - 6, 12, 3.4, 0, s * (h / 2 - 7.5), d - 5, '#1f252b', .6); por(s, 0, (x, a) => { const r = Math.min(1.9, a * .32); p.cil(r, .6, x, s * (h / 2 - 9), d - 1.8, '#b4bac1', 'z', METAL, 12); p.caja(r * 1.5, .5, .2, x, s * (h / 2 - 9), d - 1.2, '#363c43', .03); }); }
   },
-  switch(p, c) { const { w, h, d } = c; p.caja(w - .4, h, d, 0, 0, 0, '#a9b0b7', 1.4, { metalness: .4, roughness: .5 }); const cols = c.ports > 8 ? 2 : 1, n = c.ports / cols; for (let j = 0; j < cols; j++) for (let i = 0; i < n; i++) { const x = cols > 1 ? (j ? 13 : -13) : 4, y = h / 2 - 22 - i * (h - 34) / n; p.caja(13.5, 9, 1, x, y, d - .4, '#23272d', .3); p.caja(10, 5, .8, x, y, d + .4, '#0b0d10', .1); p.cil(.9, .8, x - 9, y + 2, d, '#48e06a', 'z', { emissive: '#1c7a33' }, 8); } p.caja(w * .55, 8, 5, 0, h / 2 - 7, d - 3, '#4c9a44', .6); },
-  vdf(p, c) { const { w, h, d } = c; for (let i = 0; i < Math.floor(w / 7); i++) p.caja(1.6, h * .92, d * .32, -w / 2 + 6 + i * 7, 0, 3, '#878e97', .1, METAL); p.caja(w, h, 3, 0, 0, 0, '#9aa1a9', .5, METAL); p.caja(w - 1, h * .96, d * .66, 0, 0, d * .34, '#3a4049', 3); p.caja(w * .62, h * .34, 2.5, 0, h * .2, d, '#22262d', 1); p.caja(w * .44, h * .11, 1, 0, h * .27, d + 2.4, '#8fc3a4', .3, { emissive: '#17402a' }); p.cil(Math.min(9, w * .1), 5, 0, h * .1, d + 2.4, '#c9ced4'); p.caja(w * .8, h * .26, 1.5, 0, -h * .26, d - .4, '#59616b', 1); for (let i = 0; i < 6; i++) p.caja(w * .6, 1.4, 1, 0, h / 2 - 8 - i * 3, d - .2, '#1d2127', .1); },
-  ench(p, c) { const { w, h, d } = c; p.perfil(modular(h, d, .62), w - .4, '#f4f4f2'); p.caja(w - 6, 42, 1.4, 0, 0, d - .5, '#ffffff', 1); for (const s of [-1, 0, 1]) p.cil(2.4, 1, 0, s * 13, d + .6, '#1b1d21', 'z', {}, 14); },
+  rj(p, x, y, z) { p.caja(15.6, 13, 1.4, x, y, z - .6, '#c9cdd1', .5, { metalness: .5, roughness: .4 }); p.caja(12, 9.6, .5, x, y, z + .6, '#0b0d10', .2); p.caja(8.4, 1.4, .3, x, y - 3.4, z + 1, '#c99a3a', .1, METAL); p.caja(2, 1.4, .3, x - 4.6, y + 5.6, z + .6, '#48e06a', .1, { emissive: '#1f9a3f' }); p.caja(2, 1.4, .3, x + 4.6, y + 5.6, z + .6, '#f0a51e', .1); },
+  switch(p, c) {
+    const { w, h, d } = c, AC = { metalness: .5, roughness: .42 }; p.caja(w - .4, h, d - 1, 0, 0, 0, '#bfc4c8', 1.2, AC); p.caja(w - .4, h, 1.4, 0, 0, d - 1.4, '#c6cacd', .6, AC); const n = c.ports / 2, a = (h - 40) / n; for (const j of [0, 1]) for (let i = 0; i < n; i++) this.rj(p, (j ? 1 : -1) * w * .22, h / 2 - 27 - i * a, d - .2);
+    const z = d * .66, W = w * .55; p.caja(W + 4, 9, 14, 0, h / 2 + 4, z - 7, '#3f9d4a', .8); for (const t of localTerms(c)) { p.cil(1.8, .4, t.x, h / 2 + 5, z + 7, '#c9ced4', 'z', METAL, 12); p.caja(3, 3, .3, t.x, h / 2 + 1.6, z + 7, '#123c18', .1); }
+  },
+  vdf(p, c) {
+    const { w, h, d } = c; p.caja(w, h * .98, 4, 0, 0, 0, '#9aa1a9', .5, METAL); if (c.id !== 'pf525') { p.caja(w - 1, h * .96, d - 4, 0, 0, 3, '#3a4049', 3); return; }
+    p.caja(w - 1, h - 2, d * .72, 0, 0, 4, '#24272b', 1.5); for (const s of [-1, 1]) for (let i = 0; i < 9; i++) p.caja(1, h * .5, 3, s * (w / 2 - .4), h * .12, 24 + i * 9, '#0c0d0f', .2);
+    p.caja(w - 1, h * .42, d * .3, 0, h * .285, d * .7 - .4, '#1d2024', 3); p.caja(w - 1, h * .57, d * .3 - 2, 0, -h * .21, d * .7, '#ecedec', 3); p.cil(5.6, 9, 18, h / 2 - 18, d - 1, '#2e3339', 'z', {}, 24); p.caja(1, 5, .5, 18, h / 2 - 16, d + 8, '#fff', .1); for (let i = 0; i < 8; i++) p.caja(w * .7, 1, 3, 0, h / 2 - .5, 30 + i * 9, '#0c0d0f', .2);
+  },
+  ench(p, c) { const { w, h, d } = c; p.perfil(modular(h, d, .66), w - .4, '#f1f1ee'); p.caja(w - 5, 46, 1.4, 0, 0, d - .5, '#fdfdfb', 1); for (const s of [-1, 0, 1]) { p.cil(3.2, .3, 0, s * 9.5, d + 1.3, '#d5d6d3', 'z', {}, 18); p.cil(2.3, .3, 0, s * 9.5, d + 1.5, '#101114', 'z', {}, 16); } this.bocas(p, c); },
   vent(p, c) { p.caja(c.w, c.h, 8, 0, 0, 0, '#d4d8dc', 2); for (let i = 0; i < 11; i++) p.caja(c.w * .82, 5, 3, 0, c.h * .38 - i * c.h * .076, 7, '#8f969e', .6); p.cil(c.w * .4, 60, 0, 0, -62, '#2c3138'); },
   piloto(p, c, it) { const k = { verde: '#25b14c', rojo: '#d2232a', azul: '#1f5fd0', amarillo: '#f2c200', blanco: '#f3f4f6' }[it?.o?.color] || '#25b14c', pil = c.kind === 'piloto'; p.cil(14.5, 3, 0, 0, 0, '#aab1b9', 'z', METAL, 32); p.cil(11.5, pil ? 8 : 5, 0, 0, 3, k, 'z', pil ? { emissive: k, emissiveIntensity: .35, transparent: true, opacity: .92 } : {}, 32); p.caja(28, 38, 42, 0, 0, -44, '#3a3f47', 1); },
   seta(p, c) { p.cil(30, 1, 0, 0, 0, '#f2c500', 'z', {}, 40); p.cil(12, 12, 0, 0, 1, '#aab1b9', 'z', METAL, 28); p.cil(20, 10, 0, 0, 13, '#d2232a', 'z', {}, 36); p.caja(30, 40, 42, 0, 0, -44, '#3a3f47', 1); },
-  hmi(p, c) { p.caja(c.w, c.h, 6, 0, 0, 0, '#30353c', 4); p.caja(c.w - 34, c.h - 30, .8, 0, 3, 6, '#123a5c', .5, { emissive: '#0c3a63' }); for (let i = 0; i < 3; i++) p.caja((c.w - 60) / 3, 24, .5, -(c.w - 50) / 3 + i * (c.w - 50) / 3, 22, 6.8, ['#2f7fd0', '#25b14c', '#e0a100'][i], .2, { emissive: ['#123f6b', '#0f5223', '#604500'][i] }); p.caja(c.w - 24, c.h - 26, 42, 0, 0, -42, '#5b626b', 1); },
+  hmi(p, c) { p.caja(c.w, c.h, 6, 0, 0, 0, '#2b3036', 4); p.caja(156, 88, .4, 0, 9, 6, '#0d1013', .1); p.caja(c.w - 24, c.h - 26, c.d - 6, 0, 0, -c.d + 6, '#5b626b', 1); },
   campo(p, c) {
     const { w, h, d } = c; if (c.id === 'motor') { p.cil(24, 62, -2, -8, 26, '#39618f', 'x', {}, 28); for (let i = 0; i < 9; i++) p.cil(26, 1.6, -28 + i * 6.4, -8, 26, '#39618f', 'x', {}, 28); p.cil(5, 24, 38, -8, 26, '#b9bfc6', 'x', METAL); p.caja(34, 16, 24, -4, 22, 14, '#2f5178', 2); p.caja(60, 5, 44, 0, -34, 4, '#2f5178', 1); }
     else if (c.id === 'sens') { p.cil(6, 30, 0, -6, 20, '#c9ced4', 'y', METAL); p.cil(7.5, 6, 0, -6, 20, '#8b929a', 'y', METAL, 6); p.cil(5.4, 5, 0, -22, 20, '#2f7fd0', 'y'); p.cil(5, 10, 0, 13, 20, '#22262d', 'y'); }
@@ -79,9 +109,10 @@ const CUAL = { mcb: 'modular', rcd: 'modular', sec: 'modular', gmot: 'modular', 
 
 /* ---------- mallas propias ---------- */
 const b64 = (s, T) => { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return new T(u.buffer); };
-export function mallaGrupo(j, c) { // j = {s,k,g:[{c,p,i}]}
-  const G = new THREE.Group(); for (const q of j.g) { const p = b64(q.p, Int16Array), a = new Float32Array(p.length); for (let i = 0; i < p.length; i++) a[i] = p[i] / j.k; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(a, 3)); g.setIndex(new THREE.BufferAttribute(b64(q.i, Uint32Array), 1)); const f = g.toNonIndexed(); f.computeVertexNormals(); const m = new THREE.Mesh(f, mat(q.c)); m.castShadow = m.receiveShadow = true; G.add(m); }
-  if (c.mount === 'door') G.position.z = c.id === 'pe22' ? 30 - j.s[2] : c.d - j.s[2]; else if (c.mount === 'din') G.position.z = -Math.max(0, Math.min(RAILH, j.s[2] - c.d + RAILH)); return G;
+const KC = { verde: '#1f9d45', rojo: '#d2232a', azul: '#1f5fd0', amarillo: '#f2c200', blanco: '#f3f4f6' };
+export function mallaGrupo(j, c, it) { // j = {s,k,g:[{c,p,i}]}
+  const G = new THREE.Group(); for (const q of j.g) { const p = b64(q.p, Int16Array), a = new Float32Array(p.length); for (let i = 0; i < p.length; i++) a[i] = p[i] / j.k; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(a, 3)); g.setIndex(new THREE.BufferAttribute(b64(q.i, Uint32Array), 1)); const f = g.toNonIndexed(); f.computeVertexNormals(); const m = new THREE.Mesh(f, q.c === '@color' ? mat(KC[it?.o?.color] || KC.verde, { roughness: .4 }) : q.c === '@luz' ? mat(KC[it?.o?.color] || KC.verde, { roughness: .25, emissive: KC[it?.o?.color] || KC.verde, emissiveIntensity: .45 }) : mat(q.c)); m.castShadow = m.receiveShadow = true; G.add(m); }
+  if (c.mount === 'door') G.position.z = (c.sale ?? c.d) - j.s[2]; else if (c.mount === 'din') G.position.z = -Math.max(0, Math.min(RAILH, j.s[2] - c.d + RAILH)); return G;
 }
 export function empacar(meshes) { // [{pos:Float32Array, idx, col}] -> formato propio, centrado en x,y y apoyado en z=0
   const mn = [1e9, 1e9, 1e9], mx = [-1e9, -1e9, -1e9]; for (const m of meshes) for (let i = 0; i < m.pos.length; i++) { const k = i % 3; mn[k] = Math.min(mn[k], m.pos[i]); mx[k] = Math.max(mx[k], m.pos[i]); }
@@ -96,15 +127,35 @@ function etiqueta(lineas, w, h) {
   const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: t, toneMapped: false })); m.userData.eti = true; return m;
 }
 
-const GEO = new Map();
+/* ---------- impresiones del fabricante: [dibujo, ancho, alto, x, y, z fijo] ---------- */
+const IMP = {
+  mcb: c => [['mcb', c.w - .7, 17.2, 0, 14.6]], rcd: c => [['rcd', c.w - .7, 17.2, 0, 14.6]], gmot: (c, ml) => [['gmot', 42.5, 19.4, 0, -11.2, 'max'], ...(ml ? [['boton', 7, 7, -2.8, 6.2, 'max']] : [])], pfus: () => [['pfus', 16.6, 19, 0, -9, 'max']], sec: c => [['sec', c.w - 7, c.h * .65, 0, 0, c.d * .8 + .8]], spd: c => [['spd', c.w - .8, 18, 0, 13, c.d + .7]],
+  cont: (c, ml) => c.seg ? [['contS', c.w - 1, c.h * .46, 0, 0]] : [['cont', c.w - 1.2, 28.6, 0, 0]], rseg: c => [c.id === 'xpsuaf' ? ['xpsuaf', c.w - 1, 95, 0, 0] : c.id === 'psr' ? ['psr', c.w - 1.4, 71, 0, 0] : ['bws', c.w - 1.4, 60, 0, 0]], rele: c => [['rele', c.w - .8, c.h * .33, 0, 0]],
+  psu: c => c.id === 'psasi' ? [['asi', c.w - 2, 92, 0, 0]] : [['psu', c.w - 1.4, 129, 0, 0, c.d + .05]], modulo: c => c.id === 'plc' ? [['s7', c.w - 1.2, 74, 0, 0]] : c.id === 'gwasi' ? [['gw', c.w, c.h, 0, 0, c.d - .8]] : [['io', c.w - 1.2, c.h * .55, 0, 0]],
+  switch: c => [['sw', c.w - .8, c.h - 1, 0, 0, c.d + .1]], vdf: (c, ml) => c.id === 'pf525' ? [['pf', c.w - 2, c.h - 3, 0, 0, c.d]] : !ml ? [['vdf', c.w * .8, c.h * .4, 0, c.h * .2]] : c.id === 'vdf1' ? [['atvd', 34, 12, 16, 58, 'max'], ['atv', 64, 26, 16, -16]] : [['atvd', 34, 12, 31, 72, 'max'], ['atv', 62, 26, 31, -16]], enchufe: c => [['ench', c.w - 5.4, 45, 0, 0, c.d + 1]], ptfix: c => [['ptfix', 4.2, 44, 0, -2, c.d + .1]], rep: c => [['rep', c.w - 4, c.h - 4, 0, 0, c.d + .6]], hmi: c => [['ktp', c.w - 5, c.h - 5, 0, 0, 6.5]], seta: () => [['pe', 60, 60, 0, 0, .8]]
+};
+const RAY = new THREE.Raycaster();
+function zFrente(base, w, h, x, y, mx) { base.updateMatrixWorld(true); const z = []; for (let i = 0; i < 5; i++) for (let j = 0; j < 5; j++) { RAY.set(new THREE.Vector3(x + w * (i - 2) * .19, y + h * (j - 2) * .19, 2000), new THREE.Vector3(0, 0, -1)); const q = RAY.intersectObject(base, true)[0]; if (q) z.push(q.point.z); } z.sort((a, b) => a - b); return z.length ? z[mx ? z.length - 1 : Math.floor(z.length * .6)] : 0; }
+const PR = new Map();
+function impresos(c, it, base, ml) {
+  const o = it?.o || c.def || {}, k = [c.id, c.w, c.h, c.d, c.name, c.brand, c.code, o.In, o.curva, o.sens].join('|'); let L = PR.get(k); if (L && L.ml === ml) return L; if (PR.size > 160) { for (const l of PR.values()) for (const m of l) { m.material.map.dispose(); m.material.dispose(); m.geometry.dispose(); } PR.clear(); }
+  const lib = c.propio && !ml, lista = lib ? [['libre', Math.max(4, c.w - 3), c.h * .5, 0, 0]] : c.propio || ml?.de ? [] : IMP[c.kind]?.(c, ml) || [];
+  L = lista.map(([f, w, h, x, y, z]) => { const q = new Lienzo(w, h); F[f](q, c, o); const m = q.malla(); m.position.set(x, y, (typeof z === 'number' ? z : zFrente(base, w, h, x, y, z)) + .12); return m; }); L.ml = ml; PR.set(k, L); return L;
+}
+/* dónde va la etiqueta del equipo: [y, alto, z o null para apoyarla en el frente] */
+const ETI = { mcb: [-27.4, 6], rcd: [-27.4, 6], gmot: [-27, 7], pfus: [-24, 5.4], sec: [-34.5, 8], spd: [-34, 7], cont: c => [-c.h * .31, 7], rseg: c => c.id === 'xpsuaf' ? [15, 6.4] : [c.id === 'psr' ? 31 : 13, 5], psu: c => c.id === 'psasi' ? [-41, 9] : [-15.4, 6.4], modulo: c => c.id === 'plc' ? [18, 8] : c.id === 'gwasi' ? [40, 0] : [-23, 8], switch: c => [-c.h / 2 + 6.5, 7], vdf: c => c.id === 'pf525' ? [-22, 9] : [c.h * .08, 10], enchufe: [-31, 7], rep: [-41, 7] };
+const GEO = new Map(), ZE = new Map();
 export function modelo(c, it, mallas) {
   const G = new THREE.Group(), color = it?.o?.color || '', key = c.id + '|' + color + '|' + [c.w, c.h, c.d, c.rev || 0]; let base = GEO.get(key); const ml = mallas.get(c.id);
-  if (!base || base.userData.ml !== ml) { if (ml) base = mallaGrupo(ml, c); else { const p = new Pieza(), f = c.propio ? 'libre' : CUAL[c.kind] || c.kind; (B[f] || B.libre).call(B, p, c, it); base = p.grupo(); } base.userData.ml = ml; GEO.set(key, base); }
-  G.add(base.clone());
+  if (!base || base.userData.ml !== ml) { if (ml) base = mallaGrupo(ml, c, it); else { const p = new Pieza(), f = c.propio ? 'libre' : CUAL[c.kind] || c.kind; (B[f] || B.libre).call(B, p, c, it); base = p.grupo(); } base.userData.ml = ml; GEO.set(key, base); ZE.delete(key); }
+  G.add(base.clone()); for (const m of impresos(c, it, base, ml)) G.add(m.clone());
   const t = it ? nomItem(it) : ''; if (t && c.kind !== 'tope') {
-    const r = rating(c, it.o || {}), door = c.mount === 'door', ancho = c.mount === 'field' ? Math.max(c.w, 50) : Math.min(c.w - 1, 52), z = c.mount === 'field' ? c.d + 6 : door ? 2 : c.d + (ml ? .6 : ['rseg', 'psu', 'rele', 'modulo', 'switch'].includes(c.kind) ? 1.4 : .9);
-    if (c.w >= 14) { const l = etiqueta(r && c.w >= 17 && !door ? [t, r] : [t], door ? Math.max(ancho, 30) : ancho, r && c.w >= 17 && !door ? 16 : c.mount === 'field' ? 15 : 10); l.position.set(0, door ? -c.h / 2 - 8 : c.mount === 'field' ? -c.h / 2 - 14 : ml ? (c.kind === 'cont' ? 4 : 13) : c.kind === 'switch' ? -c.h / 2 + 8 : ['mcb', 'rcd', 'gmot', 'sec'].includes(c.kind) ? 14 : c.kind === 'rep' ? 0 : c.kind === 'vdf' ? -c.h * .26 : c.kind === 'modulo' ? -4 : 0, c.kind === 'vdf' ? z + 1 : z); G.add(l); }
-    else { const l = etiqueta([it.pos ? String(it.pos) : t], it.pos ? 4.6 : 26, Math.min(5.6, c.w - .5)); if (!it.pos) l.rotation.z = Math.PI / 2; l.position.set(0, c.kind === 'fusb' ? -6 : 0, c.d + (c.kind === 'fusb' ? 9.2 : 1.2)); G.add(l); }
+    const campo = c.mount === 'field', door = c.mount === 'door';
+    if (campo || door) { const l = etiqueta([t], campo ? Math.max(c.w, 50) : 30, campo ? 15 : 10); l.position.set(0, -c.h / 2 - (campo ? 14 : c.kind === 'seta' ? 14 : 8), campo ? c.d + 6 : 1.2); G.add(l); }
+    else if (it.pos || c.kind === 'fusb') { const l = etiqueta([it.pos ? String(it.pos) : t], it.pos ? 4.6 : 15, Math.min(5.6, c.w - 1)); if (!it.pos) l.rotation.z = Math.PI / 2; l.position.set(0, 0, c.d + (c.kind === 'fusb' ? .4 : .9)); G.add(l); }
+    else if (c.kind === 'ptfix') { const l = etiqueta([t], 14, 5); l.position.set(6.4, 23.6, c.d + .5); G.add(l); }
+    else if (c.w < 14) { const l = etiqueta([t], c.kind === 'rele' ? 15 : 17, Math.min(5, c.w - 1)); l.rotation.z = Math.PI / 2; const y = c.kind === 'rele' ? -c.h * .25 : -29; if (!ZE.has(key)) ZE.set(key, zFrente(base, 2, 8, 0, y)); l.position.set(0, y, ZE.get(key) + 2.4); G.add(l); }
+    else { const e = c.propio || ml?.de ? [c.h * .32, 7] : (typeof ETI[c.kind] === 'function' ? ETI[c.kind](c) : ETI[c.kind]) || [0, 8], gw = c.id === 'gwasi', psu = c.kind === 'psu' && c.id !== 'psasi', h = gw ? 6 : e[1], w = gw ? 30 : psu ? Math.min(24, c.w - 12) : Math.min(c.w - 2, h * 4.4), x = gw ? -37 : psu ? 3.4 : 0; if (!ZE.has(key)) ZE.set(key, zFrente(base, w * .8, h, x, e[0])); const l = etiqueta([t], w, h); l.position.set(x, e[0], Math.max(ZE.get(key), gw || c.id === 'pf525' ? c.d - .2 : 0) + .45); G.add(l); }
   }
   G.userData.item = it?.id; return G;
 }

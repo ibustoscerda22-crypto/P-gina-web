@@ -9,7 +9,7 @@ import { FER, OD } from './catalogo.js';
 const V3 = THREE.Vector3;
 export class Vista {
   constructor(host, fondo) {
-    this.host = host; const r = this.r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: false }); r.setPixelRatio(Math.min(devicePixelRatio, 2)); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap; r.shadowMap.autoUpdate = false; r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.05;
+    this.host = host; const r = this.r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: false }); r.setPixelRatio(Math.min(devicePixelRatio, 2)); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap; r.shadowMap.autoUpdate = false; r.toneMapping = THREE.NeutralToneMapping; r.toneMappingExposure = .8;
     host.append(r.domElement); r.domElement.id = 'lienzo'; r.domElement.setAttribute('aria-label', 'Tablero en 3D'); r.domElement.setAttribute('role', 'img');
     this.sc = new THREE.Scene(); const pm = new THREE.PMREMGenerator(r); this.sc.environment = pm.fromScene(new RoomEnvironment(), .04).texture; this.sc.environmentIntensity = .75; this.fondo(fondo);
     this.cam = new THREE.PerspectiveCamera(32, 1, 20, 20000); this.ct = new OrbitControls(this.cam, r.domElement); this.ct.enableDamping = false; this.ct.screenSpacePanning = true; this.ct.zoomToCursor = true; this.ct.addEventListener('change', () => this.pintar()); this.ct.minDistance = 80; this.ct.maxDistance = 9000; Object.assign(this.ct, { minAzimuthAngle: -1.45, maxAzimuthAngle: 1.45, minPolarAngle: .35, maxPolarAngle: 2.7 });
@@ -51,6 +51,13 @@ export class Vista {
   proyectar(k) { const t = this.terms.find(t => t.k === k); if (!t) return null; const b = this.r.domElement.getBoundingClientRect(), q = t.v.clone().project(this.cam); return { x: (q.x + 1) / 2 * b.width + b.left, y: (1 - q.y) / 2 * b.height + b.top }; }
   fantasma(c, it, mallas) { if (this.fa) { this.sc.remove(this.fa); this.fa = null; } if (c) { const g = modelo(c, it, mallas), m = new THREE.MeshBasicMaterial({ color: '#1240e0', transparent: true, opacity: .45, depthWrite: false }); g.traverse(o => { if (o.isMesh) { o.material = m; o.castShadow = false; } }); g.visible = false; this.fa = g; this.famat = m; this.sc.add(g); } this.pintar(); }
   moverFantasma(p, ok) { if (!this.fa) return; this.fa.visible = !!p; if (p) this.fa.position.set(p.x, p.y, p.z); this.famat.color.set(ok ? '#1240e0' : '#d2232a'); this.pintar(); }
+}
+/* fotos chicas para el catálogo: un solo lienzo que dibuja cada componente una vez */
+let foto;
+export function miniatura(c, mallas) {
+  if (!foto) { const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); r.setSize(144, 144, false); r.toneMapping = THREE.NeutralToneMapping; r.toneMappingExposure = .85; const sc = new THREE.Scene(), pm = new THREE.PMREMGenerator(r); sc.environment = pm.fromScene(new RoomEnvironment(), .04).texture; sc.environmentIntensity = .8; const l = new THREE.DirectionalLight('#fff', 1.9); l.position.set(-200, 500, 800); sc.add(l); foto = { r, sc, cam: new THREE.PerspectiveCamera(20, 1, 1, 9000) }; }
+  const { r, sc, cam } = foto, g = c.estr === 'rail' ? riel({ x: 0, y: 0, len: 130 }) : c.estr ? canaleta({ o: 'h', x: 0, y: 0, len: 130, w: c.cw, h: c.ch }) : modelo(c, null, mallas), b = new THREE.Box3().setFromObject(g), m = b.getCenter(new THREE.Vector3()), t = b.getSize(new THREE.Vector3()), d = new THREE.Vector3(.42, .28, 1).normalize();
+  sc.add(g); const R = Math.hypot(Math.max(t.x, t.y * .4) , t.y, t.z * .5) / 2; cam.position.copy(m).addScaledVector(d, R / Math.tan(Math.PI / 18) + t.z * .3); cam.lookAt(m); r.render(sc, cam); sc.remove(g); return r.domElement.toDataURL();
 }
 /* visor pequeño para revisar un modelo importado */
 export class Mini {

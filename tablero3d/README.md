@@ -18,7 +18,7 @@ Los resultados son un apoyo de diseño: debe revisarlos un profesional competent
 | `modelos/` | mallas de fabricantes y `index.json` con la lista de ids | bajar el STEP del fabricante y convertirlo con `node tools/empacar.cjs entrada.stp modelos/<id>.json` |
 | `privado/rotulo.xml` | plantilla de rótulo (`titleblocktemplate` de QElectroTech) | exportarla desde QElectroTech; sin ella se usa un rótulo simple |
 
-Los modelos de Schneider Electric usados son MCADFD0001098 a 1101 (iC60N 1P a 4P), MCADFD0001851 y 1852 (iID), MCADID0001239 (XPSUAF) y MCADPP0003371 (TeSys D). La parada de emergencia viene de la biblioteca de piezas de FreeCAD (CC-BY 3.0). Lo que no tiene malla se dibuja con sus medidas.
+Los modelos de Schneider Electric usados son MCADFD0001098 a 1101 (iC60N 1P a 4P), MCADFD0001851 y 1852 (iID), MCADID0001239 (XPSUAF), MCADPP0003371 (TeSys D), GV2ME16AE20 (guardamotor), MCADPP0003438 (DF101), MCADID0000940 y 946 (ATV320), MCADUE0002275 (ventilador), XB5AW31B5 (pulsador) y MCADID0002173 (piloto). La parada de emergencia viene de la biblioteca de piezas de FreeCAD (CC-BY 3.0). Lo que no tiene malla se dibuja con sus medidas en `js/modelos.js`. Las marcas y textos del frente se dibujan en `js/frentes.js`; las opciones de giro y color del conversor están al inicio de `tools/empacar.cjs`.
 
 ## Uso y pruebas
 
