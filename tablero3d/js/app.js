@@ -1,6 +1,6 @@
 // Interfaz del diseñador: estado del proyecto, edición, paneles, listas, plano y guardado.
 import { BASE, CATS, MM, COL, GABS, FTEMP, TERMINALES, POTNOM, codigo, rating } from './catalogo.js';
-import { estorban, hacerEspacio, K, unK, nomItem, analizar, rutear, revisar, encajar, nuevoTag, estructura, seccionPara, colorDe, marcar, marcasSerie } from './electrico.js';
+import { cambiarEquipo, estorban, hacerEspacio, K, unK, nomItem, analizar, rutear, revisar, encajar, nuevoTag, estructura, seccionPara, colorDe, marcar, marcasSerie } from './electrico.js';
 import { materiales, punteras, listaCables, listaMarcas, leerBOM, clasificar, csv } from './bom.js';
 import { plano, aSVG, aPDF, aDXF } from './plano.js';
 import { leerRotulo } from './rotulo.js';
@@ -118,8 +118,9 @@ function pintarProp() {
     const it = IT(sel.id), c = C(it), campo = c.mount === 'field';
     h = `<h2>${esc(nomItem(it) || c.name)}</h2><p class="nota">${esc([c.desc, c.brand, it.cod || codigo(c, it.o)].filter(Boolean).join(' · '))}</p>`;
     if (c.kind !== 'tope') h += `<div class="${c.block ? 'dos' : ''}">${txt('i-tag', c.block ? 'Bornera' : 'Etiqueta', it.tag)}${c.block ? num('i-pos', 'Número', it.pos || '', 'min="1"') : ''}</div>`;
-    for (const [k, v] of Object.entries(c.opts || {})) h += sl('o-' + k, { In: 'Corriente nominal (A)', curva: 'Curva', sens: 'Sensibilidad', color: 'Color' }[k] || k, v.map(x => opt(x, nn(x), it.o?.[k])).join(''));
+    for (const [k, v] of Object.entries(c.opts || {})) h += sl('o-' + k, { In: 'Corriente nominal (A)', curva: 'Curva', sens: 'Sensibilidad (S = selectivo)', tipo: 'Clase', color: 'Color' }[k] || k, v.map(x => opt(x, nn(x), it.o?.[k])).join(''));
     if (c.block) h += `<label class="campo">Puente<select class="sel" id="i-pte" data-c="p">${opt('', 'Sin puente', it.pte || '')}${P.items.filter(x => x !== it && C(x)?.block && x.tag === it.tag && Math.abs((x.pos || 0) - (it.pos || 0)) < 3).map(x => opt(x.id, 'Con ' + nomItem(x), it.pte || '')).join('')}</select></label>`;
+    if (c.poles && !c.propio) h += `<label class="campo">Cambiar por<select class="sel" id="i-camb" data-c="p">${opt('', 'Elegir otro equipo', '')}${[...cat.values()].filter(x => x !== c && x.poles === c.poles && x.sym === 'polos' && ['din', 'plate'].includes(x.mount)).map(x => opt(x.id, x.name, '')).join('')}</select></label>`;
     h += campo ? num('i-dist', 'Distancia al tablero (m)', it.dist ?? 5, 'min="0" step="0.5"') : c.mount === 'din' ? `<div class="dos">${sl('i-rail', 'Riel', P.rails.map((r, i) => opt(r.id, 'Riel ' + (i + 1), it.rail)).join(''))}${num('i-x', 'Centro X (mm)', +it.x.toFixed(1), 'step="0.1"')}</div>` : `<div class="dos">${num('i-x', 'Centro X (mm)', Math.round(it.x))}${num('i-y', 'Centro Y (mm)', Math.round(it.y))}</div>`;
     if (c.mount === 'plate' && estorban(P, cat, it.x, it.y, c).length) h += `<p class="nota am">Está encima de un riel, una canaleta u otro equipo.</p><button class="bt" id="i-esp" data-a="hacerSitio">Hacerle espacio</button>`;
     h += txt('i-cod', 'Código para la lista', it.cod || '', `placeholder="${esc(codigo(c, it.o) || 'Sin código')}"`);
@@ -147,6 +148,7 @@ function cambioProp(id, v) {
     else if (sel?.t === 'item') {
       const it = IT(sel.id), c = C(it); if (id === 'i-tag') { const viejo = it.tag; if (c.block && it.tag) { for (const x of P.items) if (C(x)?.block && x.tag === viejo) x.tag = v.trim(); } else it.tag = v.trim(); } else if (id === 'i-pos' && ok) it.pos = n; else if (id.startsWith('o-')) { const k = id.slice(2), o = c.opts[k].find(x => String(x) === v); it.o = { ...it.o, [k]: o }; }
       else if (id === 'i-pte') { if (v) it.pte = v; else delete it.pte; } else if (id === 'i-dist' && ok) it.dist = Math.max(0, n); else if (id === 'i-cod') it.cod = v.trim(); else if (id === 'i-y' && ok) it.y = n;
+      else if (id === 'i-camb') { if (v) { const n = cambiarEquipo(P, cat, it, v, nid); aviso(n ? `Cambiado por ${cat.get(v).name}. Conservé los cables.` : 'No cabe en ese riel. Mueve otros equipos o agranda el gabinete.', 5000); } }
       else if (id === 'i-rail') { const r = P.rails.find(r => r.id === v), x = encajar(P, cat, r, c.w, it.x, it.id); if (x === null) aviso('No hay espacio en ese riel.'); else { it.rail = v; it.x = x; } }
       else if (id === 'i-x' && ok) { if (c.mount === 'din') { const x = encajar(P, cat, P.rails.find(r => r.id === it.rail), c.w, n, it.id); if (x !== null) it.x = x; } else it.x = n; }
     } else if (sel?.t === 'wire') { const w = P.wires.find(w => w.id === sel.id); if (id === 'w-mm') { w.am = v === 'auto'; if (!w.am) w.mm = n; } else if (id === 'w-color') { w.ac = v === 'auto'; if (!w.ac) w.color = v; } else if (id === 'w-num') { marcar(P, A, w, v); } else if (id === 'w-extra' && ok) w.extra = n; else w[id.slice(2)] = v; }

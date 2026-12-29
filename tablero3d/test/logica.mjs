@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { BASE, codigo } from '../js/catalogo.js';
-import { analizar, rutear, revisar, K, encajar, marcar, marcasSerie, localTerms, seccionPara, estorban, hacerEspacio } from '../js/electrico.js';
+import { analizar, rutear, revisar, K, encajar, marcar, marcasSerie, localTerms, seccionPara, estorban, hacerEspacio, cambiarEquipo } from '../js/electrico.js';
 import { ejemplo, vacio } from '../js/ejemplo.js';
 import { materiales, listaCables, punteras, clasificar, leerBOM, listaMarcas } from '../js/bom.js';
 const cat = new Map(BASE.map(c => [c.id, c]));
@@ -9,8 +9,8 @@ for (const c of BASE) { const t = [...c.top, ...c.bot]; assert.equal(new Set(t).
 const P = ejemplo(cat); for (const i of P.items) assert(Number.isFinite(i.x), i.tag + ' sin lugar');
 const A = analizar(P, cat), R = rutear(P, cat), V = revisar(P, cat, A, R);
 const lab = (tag, t) => A.netOf(K(P.items.find(i => i.tag === tag).id, t)).label;
-console.log(lab('SP-01', '1'), lab('SP-01', '2'), lab('TM-01', '2'), lab('PS-01', '+'), lab('F-01', '2'), lab('PS-01', '-'), lab('SK-01', 'A1'), lab('PLC-01', 'DI0'));
-assert.equal(lab('SP-01', '1'), 'R-000'); assert.equal(lab('SP-01', '2'), 'R-001'); assert.equal(lab('PS-01', '-'), 'F-100'); assert.equal(lab('PS-01', '+'), 'F-101'); assert.equal(A.conf.length, 0);
+console.log(lab('TM-00', '1'), lab('TM-00', '2'), lab('TM-01', '2'), lab('PS-01', '+'), lab('F-01', '2'), lab('PS-01', '-'), lab('SK-01', 'A1'), lab('PLC-01', 'DI0'));
+assert.equal(lab('TM-00', '1'), 'R-000'); assert.equal(lab('TM-00', '2'), 'R-001'); assert.equal(lab('PS-01', '-'), 'F-100'); assert.equal(lab('PS-01', '+'), 'F-101'); assert.equal(A.conf.length, 0);
 console.log('revisión:', V.length); V.forEach(v => console.log(' ', v.sev, v.msg));
 assert.equal(R.rutas.size, P.wires.length); assert(![...R.rutas.values()].some(r => r.pts.flat().some(v => !Number.isFinite(v))));
 // un corto entre fases debe detectarse
@@ -48,10 +48,18 @@ console.log('materiales', M.length, 'cables', L.length, 'lleno', [...R.lleno.val
   for (const x of cat.values()) if (x.kind === 'cm') { assert.equal(new Set(localTerms(x).map(t => t.x + '|' + t.y)).size, x.poles * 2); for (const I of x.opts.In) { const k = codigo(x, { In: I }), r = clasificar('Interruptor ' + k); assert(/^LV4\d{5}$/.test(k), x.id + I); assert.deepEqual([r.ref, r.o.In], [x.id, I]); } }
   assert.equal(codigo(cat.get('nsxna630_3'), { In: 630 }), 'LV432956'); assert.equal(codigo(cat.get('nsx250_4'), { In: 160 }), 'LV430650');
   c('Automático caja moldeada 3P 250A', 'nsx250_3', 250); c('Compact NSX400F 4P 400A', 'nsx630_4', 400); c('Interruptor seccionador NSX 160 NA 3P', 'nsxna250_3', 160); c('Seccionador 4x40A', 'sec4', 40); c('Seccionador 3P 400A', 'nsxna630_3', 400);
-  { const P = ejemplo(cat), s = P.items.find(i => i.tag === 'SP-01'); s.o.In = 80; const f = () => revisar(P, cat, analizar(P, cat), rutear(P, cat)).filter(v => /el equipo es de 80 A/.test(v.msg)).length; assert(f() > 0); for (const w of P.wires) w.mm = 35; assert.equal(f(), 0); }
+  { const P = ejemplo(cat), s = P.items.find(i => i.tag === 'TM-00'); s.o.In = 80; const f = () => revisar(P, cat, analizar(P, cat), rutear(P, cat)).filter(v => /el equipo es de 80 A/.test(v.msg)).length; assert(f() > 0); for (const w of P.wires) w.mm = 50; assert.equal(f(), 0); }
   assert.equal(seccionPara(100, 40), 50); assert.equal(seccionPara(250, 40), 120);
   const P = ejemplo(cat), x = cat.get('nsxna630_3'), y = P.enc.h / 2; let n = 0; const id = p => p + 'n' + ++n; assert(estorban(P, cat, 700, y, x).length); P.items = P.items.filter(i => i.x < 560 || !i.rail);
   const it = { id: 'nn', ref: x.id, tag: 'SP-09', x: 655, y, o: { In: 630 } }; P.items.push(it); const v = () => revisar(P, cat, analizar(P, cat), rutear(P, cat)).filter(v => /queda encima/.test(v.msg)); assert.equal(v().length, 1);
   assert.deepEqual(hacerEspacio(P, cat, it.x, y, x, id), []); assert.equal(v().length, 0); assert(P.items.every(i => !i.rail || P.rails.some(r => r.id === i.rail)));
+}
+// cambio de equipo en su lugar y diferenciales según RIC
+{
+  const P = ejemplo(cat), t = g => P.items.find(i => i.tag === g), v = () => { const A = analizar(P, cat); return revisar(P, cat, A, rutear(P, cat)); }, hay = r => v().some(x => r.test(x.msg));
+  assert.deepEqual([t('TM-00').ref, t('TM-00').o.In, t('ID-00').o.sens], ['nsx250_4', 40, '300 mA S']); assert.equal(codigo(cat.get('rcd4'), t('ID-00').o), 'A9R25440'); assert.deepEqual(v(), []);
+  assert(P.items.every(i => !i.rail || P.rails.some(r => r.id === i.rail && i.x - cat.get(i.ref).w / 2 >= r.x - .5 && i.x + cat.get(i.ref).w / 2 <= r.x + r.len + .5)));
+  const g = t('ID-00'); g.o.sens = '300 mA'; assert(hay(/en serie.*8\.7\.7\.7/)); g.o.sens = '300 mA S'; g.o.In = 25; assert(hay(/6\.2\.6/)); g.o.In = 40; t('ID-01').o.tipo = 'AC'; assert(hay(/7\.8\.3/)); t('ID-01').o.tipo = 'A';
+  const n = P.wires.length; let k = 0; const s = cambiarEquipo(P, cat, t('TM-00'), 'nsxna250_4', () => 'q' + ++k); assert(s && s.tag.startsWith('SP') && s.o.In === 100); assert.equal(P.wires.length, n); assert(cambiarEquipo(P, cat, t('TM-01'), 'gmot', () => 'q' + ++k).o.In === 25); assert.equal(P.wires.length, n);
 }
 console.log('OK');

@@ -208,8 +208,8 @@ export function nuevoTag(P, cat, c) {
   let n = 1; while (s.has(f(n))) n++; return f(n);
 }
 /* rieles y canaletas que pisa un equipo atornillado a la placa */
-export function estorban(P, cat, x, y, c, m = 0) {
-  const x0 = x - c.w / 2 - m, x1 = x + c.w / 2 + m, y0 = y - c.h / 2 - m, y1 = y + c.h / 2 + m, out = [];
+export function estorban(P, cat, x, y, c, m = 0, my = m) {
+  const x0 = x - c.w / 2 - m, x1 = x + c.w / 2 + m, y0 = y - c.h / 2 - my, y1 = y + c.h / 2 + my, out = [];
   for (const r of P.rails) if (r.x < x1 - 1 && r.x + r.len > x0 + 1) {
     const eq = P.items.filter(i => i.rail === r.id && cat.get(i.ref)).filter(i => { const q = cat.get(i.ref); return i.x - q.w / 2 < x1 - 1 && i.x + q.w / 2 > x0 + 1 && r.y - q.h / 2 < y1 - 1 && r.y + q.h / 2 > y0 + 1; });
     if (eq.length) out.push({ t: eq.slice(0, 2).map(nomItem).filter(Boolean).join(', ') || 'un tope', r, eq }); if (r.y - 17.5 < y1 - 1 && r.y + 17.5 > y0 + 1) out.push({ t: 'un riel', r });
@@ -219,16 +219,34 @@ export function estorban(P, cat, x, y, c, m = 0) {
 }
 /* corta los rieles y canaletas horizontales que pisa el equipo; devuelve lo que no pudo despejar */
 export function hacerEspacio(P, cat, x, y, c, nid, m = 25) {
-  const q = estorban(P, cat, x, y, c, m), no = [], x0 = x - c.w / 2 - m, x1 = x + c.w / 2 + m;
+  const q = estorban(P, cat, x, y, c, m, Math.min(m, 8)), no = [], x0 = x - c.w / 2 - m, x1 = x + c.w / 2 + m;
   for (const e of q) if (e.eq) no.push(e.t); else if (e.d?.o === 'v') { if (estorban({ rails: [], ducts: [e.d], items: [] }, cat, x, y, c).length) no.push('una canaleta vertical'); }
   if (no.length) return no;
   for (const e of q) {
     const o = e.r || e.d; if (e.d?.o === 'v') continue; const fin = o.x + o.len, izq = x0 - o.x, der = fin - x1, lista = e.r ? P.rails : P.ducts, tr = [];
-    if (izq >= 60) tr.push({ ...o, len: izq }); if (der >= 60) tr.push({ ...o, id: tr.length ? nid('s') : o.id, x: x1, len: der });
+    const con = (a, b) => e.r && P.items.some(i => i.rail === o.id && i.x > a && i.x < b);
+    if (izq >= 60 || con(o.x, x0)) tr.push({ ...o, len: izq }); if (der >= 60 || con(x1, fin)) tr.push({ ...o, id: tr.length ? nid('s') : o.id, x: x1, len: der });
     if (e.r) for (const i of P.items) if (i.rail === o.id && tr[1] && i.x > x) i.rail = tr[1].id;
     lista.splice(lista.indexOf(o), 1, ...tr);
   }
   return [];
+}
+/* reemplaza un equipo por otro en el mismo lugar y conserva sus cables: pasan al borne del mismo nombre o al de la misma posición */
+export function cambiarEquipo(P, cat, it, ref, nid, o = {}) {
+  const a = cat.get(it.ref), c = cat.get(ref), n = { ...it, ref, o: { ...(c.def || {}), ...o } }, val = c.opts?.In, In = o.In ?? it.o?.In; delete n.cod; delete n.rail; delete n.y;
+  if (val && In) n.o.In = val.find(v => v >= +In) ?? val[val.length - 1];
+  if (c.prefix !== a.prefix) n.tag = nuevoTag({ items: P.items.filter(i => i !== it) }, cat, c);
+  const r = P.rails.find(r => r.id === it.rail), M = c.mount === 'din' ? 0 : 10;
+  if (r && ['din', 'plate'].includes(c.mount)) { // se abre lugar corriendo lo que está a la derecha en el mismo riel
+    const an = i => cat.get(i.ref)?.w || 0, ot = P.items.filter(i => i !== it && i.rail === r.id).sort((p, q) => p.x - q.x); let izq = ot.filter(i => i.x < it.x), der = ot.filter(i => i.x > it.x);
+    if (M && izq.every(i => cat.get(i.ref)?.kind === 'tope')) { der = [...izq, ...der]; izq = []; }
+    const x0 = izq.length ? izq.at(-1).x + an(izq.at(-1)) / 2 : r.x, X = izq.length || c.mount === 'din' ? Math.max(x0 + M + c.w / 2, it.x - a.w / 2 + c.w / 2) : x0 + c.w / 2, fin = r.x + r.len, xs = []; let p = X + c.w / 2 + M;
+    for (const i of der) { const x = Math.max(p + an(i) / 2, i.x); xs.push(x); p = x + an(i) / 2; } p = fin; for (let k = der.length - 1; k >= 0; k--) { xs[k] = Math.min(xs[k], p - an(der[k]) / 2); p = xs[k] - an(der[k]) / 2; }
+    if (p < X + c.w / 2 + M - .01 || X + c.w / 2 > fin + .01) return null; der.forEach((i, k) => { i.x = xs[k]; }); n.x = X; if (c.mount === 'din') n.rail = r.id; else n.y = r.y;
+  } else if (a.mount === c.mount) n.y = it.y; else { let ok = false; for (const q of c.mount === 'din' ? P.rails : []) { const x = encajar(P, cat, q, c.w, it.x); if (x !== null) { n.x = x; n.rail = q.id; ok = true; break; } } if (!ok) return null; }
+  const pasa = t => { if (c.top.includes(t) || c.bot.includes(t)) return t; for (const l of ['top', 'bot']) { const i = a[l].indexOf(t); if (i >= 0) return c[l][i]; } }, fuera = [];
+  for (const w of P.wires) for (const [l, f] of [['a', 'fa'], ['b', 'fb']]) { const [i, t] = unK(w[l]); if (i !== it.id) continue; const q = pasa(t); if (!q) { fuera.push(w); continue; } w[l] = K(i, q); if (c.ojo && w[f] === 'puntera') w[f] = 'ojo'; else if (a.ojo && !c.ojo && w[f] === 'ojo') w[f] = 'puntera'; }
+  P.wires = P.wires.filter(w => !fuera.includes(w)); P.items[P.items.indexOf(it)] = n; if (n.y !== undefined && c.mount === 'plate') hacerEspacio(P, cat, n.x, n.y, c, nid, M); return n;
 }
 /* distribución automática: canaletas perimetrales y un riel entre cada par de canaletas horizontales */
 export function estructura(W, H, prof, altos) {
@@ -265,6 +283,16 @@ export function revisar(P, cat, A, R) {
   for (const [k, n] of hilos) if (n > 2) e(1, `${nom(unK(k)[0])}:${unK(k)[1].trim()} tiene ${n} conductores en un mismo borne; agrega un borne o un distribuidor.`, { t: 'item', id: unK(k)[0] });
   const usadas = new Map(); for (const n of A.nets) if (n.wires.length && n.label && n.pot !== 'PE') usadas.set(n.label, [...(usadas.get(n.label) || []), n]);
   for (const [t, l] of usadas) if (l.length > 1 && l.some(n => n.wires.some(w => w.num))) e(1, `La marca ${t} se repite en ${l.length} puntos que no están unidos: ${l.slice(0, 3).map(n => { const [i, b] = unK(n.wires[0].a); return `${nom(i)}:${b.trim()}`; }).join(', ')}.`, { t: 'wire', id: l[1].wires[0].id });
+  // diferenciales según los pliegos RIC de la SEC
+  const arriba = it => { const l = [], v = new Set([it.id]); let q = [it]; while (q.length) { const s = []; for (const x of q) for (const t of [...A.C(x).top, ...A.C(x).bot]) { const n = A.netOf(K(x.id, t)), d = n?.pot !== 'PE' && n?.from && A.byId.get(n.from); if (d && !v.has(d.id) && A.C(d)) { v.add(d.id); l.push(d); s.push(d); } } q = s; } return l; };
+  const difs = A.items.filter(i => A.C(i).kind === 'rcd'), sube = new Map(); for (const i of A.items) if (A.C(i).power || ['vdf', 'psu'].includes(A.C(i).kind)) sube.set(i.id, arriba(i));
+  for (const d of difs) {
+    const s = { t: 'item', id: d.id }, red = A.netOf(K(d.id, A.C(d).top[0])), I = +d.o?.In; if (!red?.pot) continue;
+    const bajo = A.items.filter(i => A.C(i).prot && sube.get(i.id)?.includes(d) && !sube.get(i.id).some(x => A.C(x).prot && sube.get(x.id)?.includes(d))), suma = bajo.reduce((t, i) => t + (+i.o?.In || 0), 0);
+    if (!(red.prot && red.prot <= I) && !(suma && suma <= I)) e(1, `${nomItem(d)} es de ${I} A y ${red.prot ? `su protección es de ${red.prot} A` : 'no tiene un termomagnético antes'}; los de abajo suman ${suma} A. RIC N°02, 6.2.6.`, s);
+    for (const u of sube.get(d.id) || []) if (A.C(u).kind === 'rcd' && !/S$/.test(u.o?.sens || '')) e(1, `${nomItem(u)} y ${nomItem(d)} están en serie y pueden saltar juntos; usa uno selectivo (S) en ${nomItem(u)}. RIC N°05, 8.7.7.7.`, { t: 'item', id: u.id });
+  }
+  for (const [id, l] of sube) { const it = A.byId.get(id), c = A.C(it), tri = c.kind === 'vdf' && /^L/.test(c.sup?.L3 || ''); if (!['vdf', 'psu'].includes(c.kind)) continue; for (const u of l) if (A.C(u).kind === 'rcd' && u.o?.tipo && (tri ? u.o.tipo !== 'B' : u.o.tipo === 'AC')) e(1, `${nomItem(it)} depende de ${nomItem(u)}, que es clase ${u.o.tipo}; ${tri ? 'un variador trifásico puede necesitar clase B' : 'una carga no lineal pide clase A'}. RIC N°05, 7.8.3.`, { t: 'item', id: u.id }); }
   const tags = new Map(), clase = (p, s) => s === 'L' ? /^L\d/.test(p) : s === 'NL' ? p === 'N' || /^L\d/.test(p) : p === s || p === 'S';
   for (const it of A.items) {
     const c = A.C(it), n = nomItem(it), s = { t: 'item', id: it.id };

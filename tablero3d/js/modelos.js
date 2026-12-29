@@ -157,7 +157,7 @@ const RAY = new THREE.Raycaster();
 function zFrente(base, w, h, x, y, mx) { base.updateMatrixWorld(true); const z = []; for (let i = 0; i < 5; i++) for (let j = 0; j < 5; j++) { RAY.set(new THREE.Vector3(x + w * (i - 2) * .19, y + h * (j - 2) * .19, 2000), new THREE.Vector3(0, 0, -1)); const q = RAY.intersectObject(base, true)[0]; if (q) z.push(q.point.z); } z.sort((a, b) => a - b); return z.length ? z[mx ? z.length - 1 : Math.floor(z.length * .6)] : 0; }
 const PR = new Map();
 function impresos(c, it, base, ml) {
-  const o = it?.o || c.def || {}, k = [c.id, c.w, c.h, c.d, c.name, c.brand, c.code, o.In, o.curva, o.sens, c.kind === 'sec' ? o.color : ''].join('|'); let L = PR.get(k); if (L && L.ml === ml) return L; if (PR.size > 160) { for (const l of PR.values()) for (const m of l) { m.material.map.dispose(); m.material.dispose(); m.geometry.dispose(); } PR.clear(); }
+  const o = it?.o || c.def || {}, k = [c.id, c.w, c.h, c.d, c.name, c.brand, c.code, o.In, o.curva, o.sens, o.tipo, c.kind === 'sec' ? o.color : ''].join('|'); let L = PR.get(k); if (L && L.ml === ml) return L; if (PR.size > 160) { for (const l of PR.values()) for (const m of l) { m.material.map.dispose(); m.material.dispose(); m.geometry.dispose(); } PR.clear(); }
   const lib = c.propio && !ml, lista = lib ? [['libre', Math.max(4, c.w - 3), c.h * .5, 0, 0]] : c.propio || ml?.de ? [] : IMP[c.kind]?.(c, ml) || [];
   L = lista.map(([f, w, h, x, y, z]) => { const q = new Lienzo(w, h); F[f](q, c, o); const m = q.malla(); m.position.set(x, y, (typeof z === 'number' ? z : zFrente(base, w, h, x, y, z)) + .12); return m; }); L.ml = ml; PR.set(k, L); return L;
 }

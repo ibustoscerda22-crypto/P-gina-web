@@ -7,6 +7,7 @@ Página para armar tableros eléctricos en 3D y obtener el plano a partir del mo
 - **Plano:** folios A3 en PDF y DXF, y proyecto editable de **QElectroTech** (`.qet` dentro de un `.zip`).
 - **Listas:** materiales, conductores y punteras en Excel o CSV. Lee BOM en Excel, CSV o desde Google Drive.
 - **Revisión:** cortocircuitos entre potenciales, secciones, tierras, alimentaciones, choques y llenado de canaletas.
+- **Diferenciales:** la revisión compara corriente nominal, selectividad en serie y clase con los pliegos RIC N°02 (6.2.6) y N°05 (7.8.3 y 8.7.7.7) de la SEC.
 - **Modelos:** importa STEP, IGES, STL, OBJ y GLB.
 
 Los resultados son un apoyo de diseño: debe revisarlos un profesional competente antes de fabricar.

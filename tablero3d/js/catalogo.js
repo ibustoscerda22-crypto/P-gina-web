@@ -23,7 +23,7 @@ for (const p of [2, 4]) add({
   brand: 'Schneider iID', w: 18 * p, h: 90.4, d: 74.3, conf: true, poles: p, power: true,
   top: p === 2 ? ['1', 'N'] : ['1', '3', '5', 'N'], bot: p === 2 ? ['2', "N'"] : ['2', '4', '6', "N'"],
   links: p === 2 ? [['1', '2'], ['N', "N'"]] : [['1', '2'], ['3', '4'], ['5', '6'], ['N', "N'"]],
-  opts: { In: [25, 40, 63, 80], sens: ['30 mA', '300 mA'] }, def: { In: p === 2 ? 25 : 40, sens: p === 2 ? '30 mA' : '300 mA' }
+  opts: { In: [25, 40, 63, 80], sens: ['30 mA', '300 mA', '300 mA S'], tipo: ['AC', 'A', 'A-SI', 'B'] }, def: { In: p === 2 ? 25 : 40, sens: p === 2 ? '30 mA' : '300 mA', tipo: 'A' }
 });
 for (const p of [3, 4]) add({
   id: `sec${p}`, cat: 'Protección', kind: 'sec', sym: 'polos', pol: 'sec', prefix: 'SP', name: `Seccionador INS ${p}P`, desc: `Interruptor seccionador rotativo ${POL[p]} bloqueable con candado`,
@@ -135,6 +135,7 @@ export function codigo(c, o = {}) {
     if (c.na) return 'LV' + ({ 100: 429629, 160: 430629, 250: 431629 }[I] + (q ? 10 : 0));
     return 'LV' + ({ 100: 429630, 80: 429631, 63: 429632, 50: 429633, 40: 429634, 32: 429635, 25: 429636, 16: 429637, 160: 430630, 125: 430631, 250: 431630, 200: 431631 }[I] + (q ? 20 : 0));
   }
+  if (c.id === 'rcd4' && o.sens === '300 mA S') return { 'AC40': 'A9R15440', 'A40': 'A9R25440', 'A63': 'A9R25463', 'A-SI40': 'A9R35440', 'A-SI63': 'A9R35463' }[o.tipo + o.In] || '';
   if (c.id === 'gmot') return { 1: 'GV2ME05', 1.6: 'GV2ME06', 2.5: 'GV2ME07', 4: 'GV2ME08', 6.3: 'GV2ME10', 10: 'GV2ME14', 14: 'GV2ME16', 18: 'GV2ME20', 25: 'GV2ME22', 32: 'GV2ME32' }[o.In] || '';
   if (c.kind === 'sec' && c.brand) { const b = { 40: 28900, 63: 28902, 80: 28904 }[o.In]; return b ? String(b + c.poles - 3 + (o.color === 'negro' ? 0 : 16)) : ''; }
   if (c.id === 'pil') return { blanco: 'XB5AVB1', verde: 'XB5AVB3', rojo: 'XB5AVB4', amarillo: 'XB5AVB5', azul: 'XB5AVB6' }[o.color] || '';
@@ -144,7 +145,7 @@ export function codigo(c, o = {}) {
 export function rating(c, o = {}) {
   const n = v => String(v).replace('.', ',');
   if (c.kind === 'mcb') return `${c.poles}x${o.curva}${n(o.In)}A`;
-  if (c.kind === 'rcd') return `${c.poles}x${n(o.In)}A ${o.sens}`;
+  if (c.kind === 'rcd') return `${c.poles}x${n(o.In)}A ${o.sens}${o.tipo ? ' clase ' + o.tipo : ''}`;
   if (c.kind === 'sec' || c.kind === 'cm') return `${c.poles}x${n(o.In)}A`;
   if (o.In) return `${n(o.In)}A`;
   if (c.kind === 'psu') return `${c.emit['+'] === '+24' ? '24V' : '30V'}/${c.amp}A`;
