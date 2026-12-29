@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { localTerms, RAILH, nomItem } from './electrico.js';
-import { rating, COL } from './catalogo.js';
+import { enPuerta, rating, COL } from './catalogo.js';
 import { Lienzo, F } from './frentes.js';
 
 const MAT = new Map();
@@ -173,6 +173,7 @@ export function modelo(c, it, mallas) {
   const G = new THREE.Group(), color = it?.o?.color || '', key = c.id + '|' + color + '|' + [c.w, c.h, c.d, c.rev || 0]; let base = GEO.get(key); const ml = mallas.get(c.id);
   if (!base || base.userData.ml !== ml) { if (ml) base = mallaGrupo(ml, c, it); else { const p = new Pieza(), f = c.propio ? 'libre' : CUAL[c.kind] || c.kind; (B[f] || B.libre).call(B, p, c, it); base = p.grupo(); } base.userData.ml = ml; GEO.set(key, base); ZE.delete(key); }
   G.add(base.clone()); for (const m of impresos(c, it, base, ml)) G.add(m.clone());
+  if (enPuerta(c, it?.o)) { const p = new Pieza(), x = (c.poles - 3) * 17.5; p.caja(86, 66, 34, x, 1, c.d - 32, '#23272d', 3); p.cil(14, 8, x, 1, c.d + 2, '#8b929a', 'z', METAL, 28); G.add(p.grupo()); }
   const t = it ? nomItem(it) : ''; if (t && c.kind !== 'tope') {
     const campo = c.mount === 'field', door = c.mount === 'door';
     if (campo || door) { const l = etiqueta([t], campo ? Math.max(c.w, 50) : 30, campo ? 15 : 10); l.position.set(0, -c.h / 2 - (campo ? 14 : c.kind === 'seta' ? 14 : 8), campo ? c.d + 6 : 1.2); G.add(l); }
@@ -184,6 +185,11 @@ export function modelo(c, it, mallas) {
   G.userData.item = it?.id; return G;
 }
 
+/* manilla en la puerta de un equipo que va en la placa: el origen es el centro del equipo en la cara de la puerta */
+export function manilla(c, it, eje) {
+  const p = new Pieza(), x = (c.poles - 3) * 17.5, y = 1; p.caja(75, 75, 6, x, y, 0, '#f2c500', 3); p.cil(27, 8, x, y, 6, '#d2232a', 'z', {}, 40); p.caja(16, 62, 24, x, y, 14, '#d2232a', 5); p.caja(2.4, 16, .5, x, y + 20, 38, '#f7f7f5', .1);
+  if (eje > 0) p.caja(8, 8, eje, x, y, -eje, '#aab1b9', .5, METAL); const G = p.grupo(), l = etiqueta([nomItem(it)], 30, 10); l.position.set(x, y - 47, 1.2); G.add(l); G.userData.item = it.id; return G;
+}
 /* ---------- estructura ---------- */
 export function riel(r) { const p = new Pieza(), L = r.len, c = '#c3c9cf'; p.caja(L, 25, 1, L / 2, 0, 0, c, .1, METAL); for (const s of [-1, 1]) { p.caja(L, 1, RAILH, L / 2, s * 12.5, 0, c, .1, METAL); p.caja(L, 5, 1, L / 2, s * 15, RAILH - 1, c, .1, METAL); } for (let x = 12; x < L - 12; x += 25) p.caja(15, 5.2, .3, x, 0, 1, '#4a515a', .1); const g = p.grupo(); g.position.set(r.x, r.y, 0); g.userData.rail = r.id; return g; }
 export function canaleta(d, tapa) {

@@ -1,6 +1,6 @@
 // Plano eléctrico automático en A3 horizontal (mm, y hacia abajo). Genera primitivas y las exporta a SVG, DXF y PDF.
 import { dibujarRotulo, valores } from './rotulo.js';
-import { COL, POTNOM, POTCOL, TERMINALES, FER, rating, codigo } from './catalogo.js';
+import { COL, POTNOM, POTCOL, TERMINALES, FER, rating, codigo, enPuerta } from './catalogo.js';
 import { K, unK, nomItem, itemPos, FIELDY } from './electrico.js';
 import { materiales, listaCables, punteras } from './bom.js';
 
@@ -148,8 +148,8 @@ function layout(P, cat, A, puerta) {
     for (const d of P.ducts) { const v = d.o === 'v', w = v ? d.w : d.len, a = v ? d.len : d.w; h.r(X(d.x), Y(d.y + a), w / k, a / k, .2, '#eceff3'); const n = Math.floor((v ? a : w) / k / 2.5); for (let i = 1; i < n; i++) { if (v) { const yy = Y(d.y + a) + i * 2.5; h.l(X(d.x), yy, X(d.x) + .8, yy, .1); h.l(X(d.x + w) - .8, yy, X(d.x + w), yy, .1); } else { const xx = X(d.x) + i * 2.5; h.l(xx, Y(d.y + a), xx, Y(d.y + a) + .8, .1); h.l(xx, Y(d.y) - .8, xx, Y(d.y), .1); } } h.t(X(d.x + (v ? d.w / 2 : d.len / 2)) + (v ? .7 : 0), Y(d.y + (v ? d.len / 2 : d.w / 2)) + (v ? 0 : .7), `${d.w}x${d.h}`, 1.8, { a: 'm', rot: v ? -90 : 0, c: '#667' }); }
     for (const r of P.rails) { h.r(X(r.x), Y(r.y + 17.5), r.len / k, 35 / k, .15, '#f6f6f6'); h.l(X(r.x), Y(r.y + 12), X(r.x + r.len), Y(r.y + 12), .1); h.l(X(r.x), Y(r.y - 12), X(r.x + r.len), Y(r.y - 12), .1); }
   }
-  const L = P.items.filter(i => { const c = cat.get(i.ref); return c && (puerta ? c.mount === 'door' : ['din', 'plate'].includes(c.mount)); }), ley = new Map();
-  for (const it of L) { const c = cat.get(it.ref), p = itemPos(P, it, c), t = nomItem(it); h.r(X(p.x - c.w / 2), Y(p.y + c.h / 2), c.w / k, c.h / k, .25, '#ffffff'); const cab = c.w / k, m = it.pos ? String(it.pos) : it.tag; if (m) { if (cab > m.length * 1.5 + .6) h.t(X(p.x), Y(p.y) + .7, m, Math.min(2.4, cab / m.length * 1.5), { a: 'm', b: true }); else h.t(X(p.x) + .7, Y(p.y), m, Math.min(2, Math.max(1.1, cab * .85)), { a: 'm', rot: -90 }); }
+  const L = P.items.filter(i => { const c = cat.get(i.ref); return c && (puerta ? c.mount === 'door' || enPuerta(c, i.o) : ['din', 'plate'].includes(c.mount)); }), ley = new Map();
+  for (const it of L) { const c = cat.get(it.ref), p = itemPos(P, it, c), t = nomItem(it); const M = puerta && enPuerta(c, it.o), W = M ? 75 : c.w, H = M ? 75 : c.h; if (M) p.x += (c.poles - 3) * 17.5; h.r(X(p.x - W / 2), Y(p.y + H / 2), W / k, H / k, .25, '#ffffff'); const cab = W / k, m = it.pos ? String(it.pos) : it.tag; if (m) { if (cab > m.length * 1.5 + .6) h.t(X(p.x), Y(p.y) + .7, m, Math.min(2.4, cab / m.length * 1.5), { a: 'm', b: true }); else h.t(X(p.x) + .7, Y(p.y), m, Math.min(2, Math.max(1.1, cab * .85)), { a: 'm', rot: -90 }); }
     if (it.tag && !ley.has(it.tag)) ley.set(it.tag, [c, it, 1]); else if (it.tag) ley.get(it.tag)[2]++; }
   const cota = (x1, y1, x2, y2, s) => { h.l(x1, y1, x2, y2, .15); const v = x1 === x2; for (const [x, y] of [[x1, y1], [x2, y2]]) h.l(x - 1, y + 1, x + 1, y - 1, .3); h.t(v ? x1 - 1.2 : (x1 + x2) / 2, v ? (y1 + y2) / 2 : y1 - 1.2, s, 2.4, { a: 'm', rot: v ? -90 : 0 }); };
   cota(X(0), Y(e.h) - 6, X(e.w), Y(e.h) - 6, e.w); cota(X(0) - 8, Y(e.h), X(0) - 8, Y(0), e.h); h.t(X(0), Y(0) + 6, `Fondo ${e.d} mm. Escala 1:${mmT(k)} en A3. Medidas en mm.`, 2.4);
@@ -168,7 +168,7 @@ function tabla(titulo, cab, filas, anchos) {
 
 export function plano(P, cat, A, R, fecha, T) {
   const D = cableado(P, cat, A), hojas = []; hojas.D = D; const port = new Hoja('Portada'), ind = new Hoja('Índice'); hojas.push(port, ind, layout(P, cat, A, false));
-  if (P.items.some(i => cat.get(i.ref)?.mount === 'door')) hojas.push(layout(P, cat, A, true));
+  if (P.items.some(i => cat.get(i.ref)?.mount === 'door' || enPuerta(cat.get(i.ref), i.o))) hojas.push(layout(P, cat, A, true));
   const base = hojas.length + 1, nf = f => D.folios.indexOf(f) + base; let a = 0, b = 0;
   for (const F of D.folios) { const h = new Hoja(F.ac ? `Circuitos de fuerza ${++a}` : `Circuitos de control ${++b}`); dibujarFolio(h, F, D, A, nf); h.F = F; hojas.push(h); }
   const LC = listaCables(P, cat, A, R), bor = P.items.filter(i => i.pos && cat.get(i.ref)).sort((x, y) => x.tag < y.tag ? -1 : x.tag > y.tag ? 1 : x.pos - y.pos), byK = new Map();

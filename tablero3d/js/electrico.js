@@ -1,5 +1,5 @@
 // Motor eléctrico: geometría de bornes, redes, numeración, ruteo por canaletas y revisión. Sin DOM: se prueba en Node.
-import { AMP, FTEMP, MM, OD, POTCOL, POTNOM, rating } from './catalogo.js';
+import { AMP, enPuerta, FTEMP, MM, OD, POTCOL, POTNOM, rating } from './catalogo.js';
 
 export const RAILH = 7.5, FIELDY = -170;
 
@@ -291,7 +291,7 @@ export function revisar(P, cat, A, R) {
   // orden de entrada: seccionador en puerta, automático de caja moldeada, diferencial general y repartidor
   for (const r of A.items) if (A.C(r).kind === 'rep' && /^L\d/.test(A.netOf(K(r.id, A.C(r).top[0]))?.pot || '')) {
     const l = arriba(r).filter(i => A.C(i).power || A.C(i).kind === 'rep'); if (l.some(i => A.C(i).kind === 'rep')) continue;
-    const va = [['un diferencial general', i => A.C(i).kind === 'rcd'], ['un automático de caja moldeada', i => A.C(i).kind === 'cm' && !A.C(i).na], ['un seccionador en la puerta', i => A.C(i).pol === 'sec' && A.C(i).mount === 'door']], k = va.findIndex(([, f], n) => !l[n] || !f(l[n]));
+    const va = [['un diferencial general', i => A.C(i).kind === 'rcd'], ['un automático de caja moldeada', i => A.C(i).kind === 'cm' && !A.C(i).na], ['un seccionador en la puerta', i => A.C(i).pol === 'sec' && (A.C(i).mount === 'door' || enPuerta(A.C(i), i.o))]], k = va.findIndex(([, f], n) => !l[n] || !f(l[n]));
     if (k >= 0) e(1, `Entrada de ${nomItem(r)}: ${k ? `antes de ${nomItem(l[k - 1])}` : `antes de ${nomItem(r)}`} va ${va[k][0]}. Orden: seccionador en la puerta, caja moldeada, diferencial general y repartidor.`, { t: 'item', id: k ? l[k - 1].id : r.id });
   }
   const difs = A.items.filter(i => A.C(i).kind === 'rcd');

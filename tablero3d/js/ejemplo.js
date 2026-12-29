@@ -1,5 +1,5 @@
 // Proyecto de ejemplo genérico. Sirve para mostrar la app; no es un diseño aprobado.
-import { analizar, cambiarEquipo, colorDe, encajar, estructura, K } from './electrico.js';
+import { analizar, cambiarEquipo, colorDe, encajar, estructura, hacerEspacio, K } from './electrico.js';
 
 export function vacio(w = 600, h = 600, d = 250) { return { v: 1, name: 'Tablero nuevo', rot: { cliente: '', proyecto: '', plano: '', autor: '', rev: '0' }, enc: { w, h, d }, temp: 40, items: [], wires: [], ...estructura(w, h, d) }; }
 
@@ -15,10 +15,11 @@ export function ejemplo(cat) {
   for (let i = 1; i <= 16; i++) X('borne25', i); X('bornePE', 17); X('bornePE', 18); put('tope', '', 3);
   const f = (ref, tag, x, dist) => put(ref, tag, 0, {}, { x, dist });
   f('eq3f', 'EQ-01', 90, 8); f('motor', 'M-01', 200, 12); f('sens', 'SE-01', 290, 10); f('sens', 'SE-02', 350, 10); f('ev', 'EV-01', 410, 9); f('ev', 'EV-02', 465, 9); f('torre', 'TS-01', 540, 5);
-  const d = (ref, tag, x, y, o) => { put(ref, tag, 0, o, { x, y }); }; d('secp4', 'SP-01', 140, 700, { In: 63 }); d('hmi7', 'HMI-01', 400, 700); d('pe22', 'PE-01', 250, 520); d('pul', 'S-01', 330, 520, { color: 'azul' }); d('pil', 'H-01', 400, 520, { color: 'verde' });
+  const d = (ref, tag, x, y, o) => { put(ref, tag, 0, o, { x, y }); }; d('hmi7', 'HMI-01', 400, 700); d('pe22', 'PE-01', 250, 520); d('pul', 'S-01', 330, 520, { color: 'azul' }); d('pil', 'H-01', 400, 520, { color: 'verde' });
+  const sp = put('nsxna250_4', 'SP-01', 0, { In: 100, mando: 'en puerta' }, { x: 655, y: P.rails[2].y }); // caja moldeada en la placa, con la manilla en la puerta
   const w = (a, ta, b, tb, mm, fa = 'puntera', fb = 'puntera') => P.wires.push({ id: 'w' + (P.wires.length + 1), a: K(T[a].id, ta), b: K(T[b].id, tb), mm, color: 'gris', fa, fb });
   const F3 = [['1', 'L1'], ['3', 'L2'], ['5', 'L3']];
-  ['l1', 'l2', 'l3', 'n'].forEach((l, i) => { w('X-001', l, 'SP-01', ['1', '3', '5', 'N'][i], 10); w('SP-01', ['2', '4', '6', "N'"][i], 'TM-00', String(2 * i + 1), 10); }); for (const x of P.wires) x.extra = 400; // vuelta de cable para abrir la puerta
+  ['l1', 'l2', 'l3', 'n'].forEach((l, i) => { w('X-001', l, 'SP-01', ['1', '3', '5', 'N'][i], 10); w('SP-01', ['2', '4', '6', "N'"][i], 'TM-00', String(2 * i + 1), 10); });
   ['L1', 'L2', 'L3', 'N'].forEach((l, i) => { w('TM-00', String(2 * i + 2), 'ID-00', ['1', '3', '5', 'N'][i], 10); w('ID-00', ['2', '4', '6', "N'"][i], 'RP-01', l, 10); }); // general de 300 mA selectivo: deja actuar primero al de 30 mA
   F3.forEach(([t], i) => { w('RP-01', `${i + 1}1`, 'TM-01', t, 10); w('RP-01', `${i + 1}2`, 'TM-02', t, 10); w('RP-01', `${i + 1}3`, 'ID-01', t, 10); }); w('RP-01', '43', 'ID-01', 'N', 10);
   F3.forEach(([t, l], i) => { w('TM-01', String(2 * i + 2), 'ID-02', t, 4); w('ID-02', String(2 * i + 2), 'EQ-01', l, 4); }); // cada circuito con su diferencial de 30 mA
@@ -39,6 +40,7 @@ export function ejemplo(cat) {
   w('X-002:11', 'b', 'EV-01', '1', 0.75); w('X-002:12', 'b', 'EV-02', '1', 0.75); w('X-002:7', 'b', 'EV-01', '2', 0.75); w('X-002:7', 'b', 'EV-02', '2', 0.75); w('X-002:13', 'b', 'TS-01', 'VE', 0.75); w('X-002:14', 'b', 'TS-01', 'RO', 0.75); w('X-002:8', 'b', 'TS-01', '0V', 0.75);
   w('X-002:1', 'a', 'S-01', '13', 0.75); w('S-01', '14', 'PLC-01', 'DI2', 0.75); w('PLC-01', 'DO4', 'H-01', 'X1', 0.75); w('X-002:8', 'a', 'H-01', 'X2', 0.75);
   cambiarEquipo(P, cat, T['TM-00'], 'nsx250_4', p => p + 'e' + (++n), { In: 40 }).tag = 'TM-00'; // interruptor general de caja moldeada
+  hacerEspacio(P, cat, sp.x, sp.y, cat.get(sp.ref), p => p + 'e' + (++n));
   pintar(P, cat); return P;
 }
 export function pintar(P, cat, solo) { const A = analizar(P, cat); for (const w of P.wires) if (!solo || solo.has(w.id)) { const n = A.netOf(w.a); if (n) w.color = colorDe(n.pot); } return A; }

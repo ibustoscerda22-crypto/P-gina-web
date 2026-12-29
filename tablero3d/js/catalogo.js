@@ -42,7 +42,7 @@ for (const na of [false, true]) for (const g of [false, true]) for (const p of [
   name: `${na ? 'Seccionador' : 'Automático'} caja moldeada ${p}P ${g ? '400-630 A' : na ? '100-250 A' : '16-250 A'}`, desc: `${na ? 'Interruptor seccionador' : 'Interruptor automático 36 kA'} de caja moldeada ${POL[p]}`,
   brand: `Schneider Compact NSX${na ? ' NA' : ''}`, w: g ? p === 4 ? 185 : 140 : p === 4 ? 140 : 105, h: g ? 255 : 161, d: g ? 162 : 126, conf: true, poles: p, power: true, ...(na ? {} : { prot: true }),
   top: p === 4 ? ['1', '3', '5', 'N'] : ['1', '3', '5'], bot: p === 4 ? ['2', '4', '6', "N'"] : ['2', '4', '6'], links: p === 4 ? [...pares(3), ['N', "N'"]] : pares(3),
-  opts: { In: g ? [400, 630] : na ? [100, 160, 250] : [16, 25, 32, 40, 50, 63, 80, 100, 125, 160, 200, 250] }, def: { In: g ? 630 : na ? 250 : 100 }
+  opts: { In: g ? [400, 630] : na ? [100, 160, 250] : [16, 25, 32, 40, 50, 63, 80, 100, 125, 160, 200, 250], ...(g ? {} : { mando: ['palanca', 'en puerta'] }) }, def: { In: g ? 630 : na ? 250 : 100, ...(g ? {} : { mando: 'palanca' }) }
 });
 add({ id: 'gmot', cat: 'Protección', kind: 'gmot', sym: 'polos', pol: 'mcb', prefix: 'GM', name: 'Guardamotor 3P', desc: 'Guardamotor magnetotérmico regulable', brand: 'Schneider TeSys GV2', w: 45, h: 89, d: 78, conf: true, poles: 3, prot: true, power: true, top: ['1', '3', '5'], bot: ['2', '4', '6'], links: pares(3), opts: { In: [1, 1.6, 2.5, 4, 6.3, 10, 14, 18, 25, 32] }, def: { In: 4 } });
 add({ id: 'spd4', cat: 'Protección', kind: 'spd', sym: 'caja', prefix: 'DPS', name: 'Descargador de sobretensión 4P', desc: 'DPS tipo 2, 40 kA', brand: 'Schneider Acti9', code: 'A9L40601', w: 72, h: 90, d: 66, top: ['L1', 'L2', 'L3', 'N'], bot: ['PE'], pe: ['PE'] });
@@ -134,8 +134,10 @@ export const POTCOL = { L1: 'azul', L2: 'negro', L3: 'rojo', N: 'blanco', PE: 'v
 export const POTNOM = { L1: 'Fase R', L2: 'Fase S', L3: 'Fase T', N: 'Neutro', PE: 'Tierra', '+24': '+24 VDC', '0V': '0 VDC', 'ASi+': 'ASi +', 'ASi-': 'ASi -', S: 'Señal' };
 
 /* Código comercial del automático según polos y corriente (serie iC60N curva C) */
+export const enPuerta = (c, o) => c?.kind === 'cm' && !c.g && o?.mando === 'en puerta'; // equipo en la placa con la manilla en la puerta
 export function codigo(c, o = {}) {
   if (c.kind === 'mcb' && c.brand === 'Schneider iC60N' && o.curva === 'C') return `A9F79${c.poles}${String(o.In).padStart(2, '0')}`;
+  if (enPuerta(c, o)) return `${codigo(c, { In: o.In })} + LV429340T`; // manilla rotativa prolongada roja y amarilla, eje de 185 a 600 mm
   if (c.kind === 'cm') { // NSX...F: TM-D hasta 250 A y Micrologic 2.3 en 400 y 630 A; en 4P con neutro protegido (4d)
     const I = +o.In, q = c.poles === 4; if (c.g) return 'LV' + ({ 400: c.na ? 432756 : 432676, 630: c.na ? 432956 : 432876 }[I] + q);
     if (c.na) return 'LV' + ({ 100: 429629, 160: 430629, 250: 431629 }[I] + (q ? 10 : 0));
