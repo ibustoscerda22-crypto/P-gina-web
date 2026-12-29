@@ -30,13 +30,21 @@ for (const p of [3, 4]) add({
   brand: 'Schneider Compact INS', w: 90, h: 85, d: 79, conf: true, poles: p, power: true, top: odd(p), bot: seq(p, i => String(2 * i + 2)), links: pares(p),
   opts: { In: [40, 63, 80], color: ['rojo', 'negro'] }, def: { In: 40, color: 'rojo' }
 });
+// Caja moldeada Compact NSX: dos tamaños (hasta 250 A y 400-630 A). m3d = malla que usa; van atornillados a la placa. El fondo incluye la palanca
+for (const na of [false, true]) for (const g of [false, true]) for (const p of [3, 4]) add({
+  id: `nsx${na ? 'na' : ''}${g ? 630 : 250}_${p}`, m3d: `nsx${g ? na ? 'n' : 'l' : 's'}${p}`, cat: 'Protección', kind: 'cm', na, g, sym: 'polos', pol: na ? 'sec' : 'mcb', mount: 'plate', prefix: na ? 'SP' : 'TM', ojo: true,
+  name: `${na ? 'Seccionador' : 'Automático'} caja moldeada ${p}P ${g ? '400-630 A' : na ? '100-250 A' : '16-250 A'}`, desc: `${na ? 'Interruptor seccionador' : 'Interruptor automático 36 kA'} de caja moldeada ${POL[p]}`,
+  brand: `Schneider Compact NSX${na ? ' NA' : ''}`, w: g ? p === 4 ? 185 : 140 : p === 4 ? 140 : 105, h: g ? 255 : 161, d: g ? 162 : 126, conf: true, poles: p, power: true, ...(na ? {} : { prot: true }),
+  top: p === 4 ? ['1', '3', '5', 'N'] : ['1', '3', '5'], bot: p === 4 ? ['2', '4', '6', "N'"] : ['2', '4', '6'], links: p === 4 ? [...pares(3), ['N', "N'"]] : pares(3),
+  opts: { In: g ? [400, 630] : na ? [100, 160, 250] : [16, 25, 32, 40, 50, 63, 80, 100, 125, 160, 200, 250] }, def: { In: g ? 630 : na ? 250 : 100 }
+});
 add({ id: 'gmot', cat: 'Protección', kind: 'gmot', sym: 'polos', pol: 'mcb', prefix: 'GM', name: 'Guardamotor 3P', desc: 'Guardamotor magnetotérmico regulable', brand: 'Schneider TeSys GV2', w: 45, h: 89, d: 78, conf: true, poles: 3, prot: true, power: true, top: ['1', '3', '5'], bot: ['2', '4', '6'], links: pares(3), opts: { In: [1, 1.6, 2.5, 4, 6.3, 10, 14, 18, 25, 32] }, def: { In: 4 } });
 add({ id: 'spd4', cat: 'Protección', kind: 'spd', sym: 'caja', prefix: 'DPS', name: 'Descargador de sobretensión 4P', desc: 'DPS tipo 2, 40 kA', brand: 'Schneider Acti9', code: 'A9L40601', w: 72, h: 90, d: 66, top: ['L1', 'L2', 'L3', 'N'], bot: ['PE'], pe: ['PE'] });
 add({ id: 'pfus1', cat: 'Protección', kind: 'pfus', sym: 'polos', pol: 'fus', prefix: 'FU', name: 'Portafusible 10x38 1P', desc: 'Portafusible seccionable 10x38', brand: 'Schneider TeSys', code: 'DF101', w: 17.5, h: 79.3, d: 61, conf: true, poles: 1, prot: true, power: true, top: ['1'], bot: ['2'], links: [['1', '2']], opts: { In: [1, 2, 4, 6, 10, 16, 20, 25, 32] }, def: { In: 2 } });
 
 /* ---------- Bornes y distribución ---------- */
-add({ id: 'acom', cat: 'Bornes y distribución', kind: 'acom', sym: 'origen', prefix: 'X', name: 'Acometida 3F+N+PE', desc: 'Bornes de llegada de planta 16 mm²', brand: 'WAGO', code: '2016-1201/-1204/-1207', w: 62, h: 60, d: 48, top: ['L1', 'L2', 'L3', 'N', 'PE'], bot: ['l1', 'l2', 'l3', 'n', 'pe'], bridge: [['L1', 'l1'], ['L2', 'l2'], ['L3', 'l3'], ['N', 'n'], ['PE', 'pe']], emit: { l1: 'L1', l2: 'L2', l3: 'L3', n: 'N', pe: 'PE' }, src: true, wideTerms: 1 });
-add({ id: 'acom1', cat: 'Bornes y distribución', kind: 'acom', sym: 'origen', prefix: 'X', name: 'Acometida monofásica F+N+PE', desc: 'Bornes de llegada monofásica 16 mm²', brand: 'WAGO', code: '2016-1201/-1204/-1207', w: 37, h: 60, d: 48, top: ['L1', 'N', 'PE'], bot: ['l1', 'n', 'pe'], bridge: [['L1', 'l1'], ['N', 'n'], ['PE', 'pe']], emit: { l1: 'L1', n: 'N', pe: 'PE' }, src: true });
+add({ id: 'acom', cat: 'Bornes y distribución', kind: 'acom', sym: 'origen', prefix: 'X', name: 'Acometida 3F+N+PE', desc: 'Bornes de llegada de planta 16 mm²', brand: 'WAGO', code: '2016-1201/-1204/-1207', w: 62, h: 60, d: 48, top: ['L1', 'L2', 'L3', 'N', 'PE'], bot: ['l1', 'l2', 'l3', 'n', 'pe'], bridge: [['L1', 'l1'], ['L2', 'l2'], ['L3', 'l3'], ['N', 'n'], ['PE', 'pe']], emit: { l1: 'L1', l2: 'L2', l3: 'L3', n: 'N', pe: 'PE' }, src: true, maxmm: 16, wideTerms: 1 });
+add({ id: 'acom1', cat: 'Bornes y distribución', kind: 'acom', sym: 'origen', prefix: 'X', name: 'Acometida monofásica F+N+PE', desc: 'Bornes de llegada monofásica 16 mm²', brand: 'WAGO', code: '2016-1201/-1204/-1207', w: 37, h: 60, d: 48, top: ['L1', 'N', 'PE'], bot: ['l1', 'n', 'pe'], bridge: [['L1', 'l1'], ['N', 'n'], ['PE', 'pe']], emit: { l1: 'L1', n: 'N', pe: 'PE' }, src: true, maxmm: 16 });
 add({ id: 'borne25', cat: 'Bornes y distribución', kind: 'borne', sym: 'borne', prefix: 'X', name: 'Borne de paso 2,5 mm²', desc: 'Borne push-in 2 conductores, gris', brand: 'WAGO', code: '2202-1201', w: 5.2, h: 48.5, d: 39.5, conf: true, top: ['a'], bot: ['b'], bridge: [['a', 'b']], maxmm: 4, block: true, puente: '2002-402' });
 add({ id: 'borneN', cat: 'Bornes y distribución', kind: 'borne', sym: 'borne', col: 'azul', prefix: 'X', name: 'Borne neutro 2,5 mm²', desc: 'Borne push-in 2 conductores, azul', brand: 'WAGO', code: '2202-1204', w: 5.2, h: 48.5, d: 39.5, top: ['a'], bot: ['b'], bridge: [['a', 'b']], maxmm: 4, block: true, puente: '2002-402' });
 add({ id: 'bornePE', cat: 'Bornes y distribución', kind: 'borne', sym: 'borne', col: 'pe', prefix: 'X', name: 'Borne de tierra 2,5 mm²', desc: 'Borne push-in PE a riel', brand: 'WAGO', code: '2202-1207', w: 5.2, h: 48.5, d: 39.5, top: ['a'], bot: ['b'], bridge: [['a', 'b']], maxmm: 4, block: true, puente: '2002-402' });
@@ -106,13 +114,13 @@ export const BASE = L;
 export const GABS = [[400, 500, 200], [400, 500, 250], [500, 500, 250], [600, 600, 250], [600, 800, 250], [600, 800, 300], [800, 1000, 300], [800, 1200, 300], [1000, 1200, 300], [800, 2000, 400], [1200, 2000, 400]];
 
 /* Conductores: ampacidad IEC 60204-1, cobre PVC a 40 °C, método B1; od = diámetro exterior H07V-K aprox. */
-export const MM = [0.5, 0.75, 1, 1.5, 2.5, 4, 6, 10, 16, 25, 35];
-export const AMP = { 0.5: 6, 0.75: 8.6, 1: 10.3, 1.5: 13.5, 2.5: 18.3, 4: 24, 6: 31, 10: 44, 16: 59, 25: 77, 35: 96 };
+export const MM = [0.5, 0.75, 1, 1.5, 2.5, 4, 6, 10, 16, 25, 35, 50, 70, 95, 120];
+export const AMP = { 0.5: 6, 0.75: 8.6, 1: 10.3, 1.5: 13.5, 2.5: 18.3, 4: 24, 6: 31, 10: 44, 16: 59, 25: 77, 35: 96, 50: 117, 70: 149, 95: 180, 120: 208 };
 export const FTEMP = { 30: 1.15, 35: 1.08, 40: 1, 45: 0.91, 50: 0.82, 55: 0.71 };
-export const OD = { 0.5: 2.1, 0.75: 2.4, 1: 2.6, 1.5: 3, 2.5: 3.6, 4: 4.2, 6: 4.8, 10: 6.2, 16: 7.3, 25: 9, 35: 10.4 };
+export const OD = { 0.5: 2.1, 0.75: 2.4, 1: 2.6, 1.5: 3, 2.5: 3.6, 4: 4.2, 6: 4.8, 10: 6.2, 16: 7.3, 25: 9, 35: 10.4, 50: 12.4, 70: 14.3, 95: 16.2, 120: 18 };
 
 /* Punteras: código de color DIN 46228-4 y largo de casquillo usual */
-export const FER = { 0.5: ['blanco', '#f4f4f2', 8], 0.75: ['gris', '#9aa0a6', 8], 1: ['rojo', '#d2232a', 8], 1.5: ['negro', '#1b1b1d', 8], 2.5: ['azul', '#1f5fd0', 8], 4: ['gris', '#9aa0a6', 10], 6: ['amarillo', '#f2c200', 12], 10: ['rojo', '#d2232a', 12], 16: ['azul', '#1f5fd0', 12], 25: ['amarillo', '#f2c200', 16], 35: ['rojo', '#d2232a', 16] };
+export const FER = { 0.5: ['blanco', '#f4f4f2', 8], 0.75: ['gris', '#9aa0a6', 8], 1: ['rojo', '#d2232a', 8], 1.5: ['negro', '#1b1b1d', 8], 2.5: ['azul', '#1f5fd0', 8], 4: ['gris', '#9aa0a6', 10], 6: ['amarillo', '#f2c200', 12], 10: ['rojo', '#d2232a', 12], 16: ['azul', '#1f5fd0', 12], 25: ['amarillo', '#f2c200', 16], 35: ['rojo', '#d2232a', 16], 50: ['azul', '#1f5fd0', 20], 70: ['amarillo', '#f2c200', 20], 95: ['rojo', '#d2232a', 25], 120: ['azul', '#1f5fd0', 27] };
 export const TERMINALES = { puntera: 'Puntera simple', doble: 'Puntera doble', ojo: 'Terminal ojo', horquilla: 'Terminal horquilla', nada: 'Sin terminal' };
 
 export const COL = { azul: '#1746c7', negro: '#17181b', rojo: '#c81e25', blanco: '#f3f3ef', 'verde-amarillo': '#3aa33a', café: '#7a4a24', celeste: '#58aee6', amarillo: '#f0c419', naranja: '#ee7a16', gris: '#8d939b', violeta: '#7b46b5' };
@@ -122,6 +130,11 @@ export const POTNOM = { L1: 'Fase R', L2: 'Fase S', L3: 'Fase T', N: 'Neutro', P
 /* Código comercial del automático según polos y corriente (serie iC60N curva C) */
 export function codigo(c, o = {}) {
   if (c.kind === 'mcb' && c.brand === 'Schneider iC60N' && o.curva === 'C') return `A9F79${c.poles}${String(o.In).padStart(2, '0')}`;
+  if (c.kind === 'cm') { // NSX...F: TM-D hasta 250 A y Micrologic 2.3 en 400 y 630 A; en 4P con neutro protegido (4d)
+    const I = +o.In, q = c.poles === 4; if (c.g) return 'LV' + ({ 400: c.na ? 432756 : 432676, 630: c.na ? 432956 : 432876 }[I] + q);
+    if (c.na) return 'LV' + ({ 100: 429629, 160: 430629, 250: 431629 }[I] + (q ? 10 : 0));
+    return 'LV' + ({ 100: 429630, 80: 429631, 63: 429632, 50: 429633, 40: 429634, 32: 429635, 25: 429636, 16: 429637, 160: 430630, 125: 430631, 250: 431630, 200: 431631 }[I] + (q ? 20 : 0));
+  }
   if (c.id === 'gmot') return { 1: 'GV2ME05', 1.6: 'GV2ME06', 2.5: 'GV2ME07', 4: 'GV2ME08', 6.3: 'GV2ME10', 10: 'GV2ME14', 14: 'GV2ME16', 18: 'GV2ME20', 25: 'GV2ME22', 32: 'GV2ME32' }[o.In] || '';
   if (c.kind === 'sec' && c.brand) { const b = { 40: 28900, 63: 28902, 80: 28904 }[o.In]; return b ? String(b + c.poles - 3 + (o.color === 'negro' ? 0 : 16)) : ''; }
   if (c.id === 'pil') return { blanco: 'XB5AVB1', verde: 'XB5AVB3', rojo: 'XB5AVB4', amarillo: 'XB5AVB5', azul: 'XB5AVB6' }[o.color] || '';
@@ -132,7 +145,7 @@ export function rating(c, o = {}) {
   const n = v => String(v).replace('.', ',');
   if (c.kind === 'mcb') return `${c.poles}x${o.curva}${n(o.In)}A`;
   if (c.kind === 'rcd') return `${c.poles}x${n(o.In)}A ${o.sens}`;
-  if (c.kind === 'sec') return `${c.poles}x${n(o.In)}A`;
+  if (c.kind === 'sec' || c.kind === 'cm') return `${c.poles}x${n(o.In)}A`;
   if (o.In) return `${n(o.In)}A`;
   if (c.kind === 'psu') return `${c.emit['+'] === '+24' ? '24V' : '30V'}/${c.amp}A`;
   return '';

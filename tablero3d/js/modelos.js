@@ -117,6 +117,10 @@ const B = {
     else if (c.id === 'ev') { p.caja(30, 18, 24, 0, -8, 8, '#c9ced4', 1.5, METAL); p.caja(20, 20, 22, 0, 9, 9, '#22262d', 1.5); }
     else { p.caja(w, h, d, 0, 0, 0, '#d7dbe0', 2); p.caja(w - 8, h - 8, 1, 0, 0, d, '#eef0f3', 1); p.caja(3, 12, 3, w / 2 - 9, 0, d + 1, '#3a3f47', .5); }
   },
+  cm(p, c) { // caja moldeada sin malla del fabricante
+    const k = c.g ? 1 : .63, z = c.g ? 110 : 86, dx = (c.poles - 3) * (c.g ? 22.5 : 17.5), s = '#3d4149'; p.caja(c.w, c.h * .74, z, 0, 0, 0, s, 1.5); p.caja(c.w, c.h, z * .2, 0, 0, 0, s, 1); for (let i = 0; i <= c.poles; i++) p.caja(5, c.h, z * .85, (i - c.poles / 2) * (c.w - 5) / c.poles, 0, 0, s, .6);
+    p.caja(122 * k, 116 * k, 8 * k, dx + 3 * k, 19 * k, z, s, 2); for (const t of localTerms(c)) p.caja(22 * k, 30 * k, 4, t.x, t.y, t.z - 5, '#c3c7cb', .4, METAL); p.caja(26 * k, 14 * k, 42 * k, dx - 1.5 * k, 2 * k, z + 8 * k, '#1b1d21', 2);
+  },
   libre(p, c) { p.caja(c.w - .4, c.h, c.d, 0, 0, 0, '#c4cad2', 1.5); p.caja(c.w - 5, c.h * .5, 1, 0, 0, c.d - .3, '#eef0f3', .6); for (const t of localTerms(c)) p.cil(Math.min(2.2, c.w / 8), .8, t.x, t.y, c.d - .4, '#6d747d', 'z', METAL, 10); }
 };
 const CUAL = { mcb: 'modular', rcd: 'modular', sec: 'ins', gmot: 'modular', pfus: 'modular', fusb: 'borne', enchufe: 'ench', pulsador: 'piloto', rele: 'rele' };
@@ -143,6 +147,7 @@ function etiqueta(lineas, w, h) {
 
 /* ---------- impresiones del fabricante: [dibujo, ancho, alto, x, y, z fijo] ---------- */
 const IMP = {
+  cm: c => { const k = c.g ? 1 : .655, dx = (c.poles - 3) * (c.g ? 22.5 : 17.5); return [['cmRot', 28 * k, 82 * k, dx + (c.g ? -44 : -26), c.g ? 34 : 14.5, 'max'], ['cmIO', 12 * k, 72 * k, dx + (c.g ? 23 : 13.5), c.g ? 23 : 12.5, 'max'], ['cmOff', c.g ? 24 : 12.4, c.g ? 9 : 5.4, dx - (c.g ? 1.4 : .8), c.g ? 49 : 32, 'max'], ['cmTrip', 52 * k, 9 * k, dx + (c.g ? 4 : 2.4), c.g ? -33 : -22.5, 'max'], ['cmPan', c.w - (c.g ? 14 : 12), c.g ? 38 : 20, 0, c.g ? -67 : -41.5, 'max']]; },
   mcb: c => [['mcb', c.w - .7, 17.2, 0, 14.6]], rcd: c => [['rcd', c.w - .7, 17.2, 0, 14.6]], gmot: (c, ml) => [['gmot', 42.5, 19.4, 0, -11.2, 'max'], ...(ml ? [['boton', 7, 7, -2.8, 6.2, 'max']] : [])], pfus: () => [['pfus', 16.6, 19, 0, -9, 'max']], sec: () => [['sec', 88, 40, 0, 0, 63]], spd: c => [['spd', c.w - .8, 18, 0, 13, c.d + .7]],
   cont: (c, ml) => c.seg ? [['contS', c.w - 1, c.h * .46, 0, 0]] : [['cont', c.w - 1.2, 28.6, 0, 0]], rseg: c => [c.id === 'xpsuaf' ? ['xpsuaf', c.w - 1, 95, 0, 0] : c.id === 'psr' ? ['psr', c.w - 1.4, 71, 0, 0] : ['bws', c.w - 1.4, 60, 0, 0]], rele: c => [['rele', c.w - .8, c.h * .33, 0, 0]],
   psu: c => c.id === 'psasi' ? [['asi', c.w - 2, 92, 0, 0]] : [['psu', c.w - 1.4, 129, 0, 0, c.d + .05]], modulo: c => c.id === 'plc' ? [['s7', c.w - 1.2, 74, 0, 0]] : c.id === 'gwasi' ? [['gw', c.w, c.h, 0, 0, c.d - .8]] : [['io', c.w - 1.2, c.h * .55, 0, 0]],
@@ -157,7 +162,7 @@ function impresos(c, it, base, ml) {
   L = lista.map(([f, w, h, x, y, z]) => { const q = new Lienzo(w, h); F[f](q, c, o); const m = q.malla(); m.position.set(x, y, (typeof z === 'number' ? z : zFrente(base, w, h, x, y, z)) + .12); return m; }); L.ml = ml; PR.set(k, L); return L;
 }
 /* dónde va la etiqueta del equipo: [y, alto, z o null para apoyarla en el frente] */
-const ETI = { mcb: [-27.4, 6], rcd: [-27.4, 6], gmot: [-27, 7], pfus: [-24, 5.4], sec: [-34, 5.6, 36.6, 13.4], spd: [-34, 7], cont: c => [-c.h * .31, 7], rseg: c => c.id === 'xpsuaf' ? [15, 6.4] : [c.id === 'psr' ? 31 : 13, 5], psu: c => c.id === 'psasi' ? [-41, 9] : [-15.4, 6.4], modulo: c => c.id === 'plc' ? [18, 8] : c.id === 'gwasi' ? [40, 0] : [-23, 8], switch: c => [-c.h / 2 + 6.5, 7], vdf: c => c.id === 'pf525' ? [-22, 9] : [c.h * .08, 10], enchufe: [-31, 7], rep: [-41, 7] };
+const ETI = { cm: c => c.g ? [88, 9] : [48.5, 7], mcb: [-27.4, 6], rcd: [-27.4, 6], gmot: [-27, 7], pfus: [-24, 5.4], sec: [-34, 5.6, 36.6, 13.4], spd: [-34, 7], cont: c => [-c.h * .31, 7], rseg: c => c.id === 'xpsuaf' ? [15, 6.4] : [c.id === 'psr' ? 31 : 13, 5], psu: c => c.id === 'psasi' ? [-41, 9] : [-15.4, 6.4], modulo: c => c.id === 'plc' ? [18, 8] : c.id === 'gwasi' ? [40, 0] : [-23, 8], switch: c => [-c.h / 2 + 6.5, 7], vdf: c => c.id === 'pf525' ? [-22, 9] : [c.h * .08, 10], enchufe: [-31, 7], rep: [-41, 7] };
 const GEO = new Map(), ZE = new Map();
 export function modelo(c, it, mallas) {
   const G = new THREE.Group(), color = it?.o?.color || '', key = c.id + '|' + color + '|' + [c.w, c.h, c.d, c.rev || 0]; let base = GEO.get(key); const ml = mallas.get(c.id);
@@ -220,6 +225,6 @@ function tubo(pts, r, n, tiras) { // tubo liviano con marcos paralelos; con «ti
 export function terminal(tipo, col, largo, od, p, q) { // puntera u ojo en el extremo p, mirando desde q
   const g = new THREE.Group(), a = new THREE.Vector3(...p), d = new THREE.Vector3(...q).sub(a).normalize(), z = new THREE.Vector3(0, 1, 0), Q = new THREE.Quaternion().setFromUnitVectors(z, d), r = od * .5;
   const cy = (r1, r2, L, o, k, m) => { const x = new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, L, 12), mat(k, m)); x.position.copy(a).addScaledVector(d, o + L / 2); x.quaternion.copy(Q); g.add(x); };
-  if (tipo === 'ojo' || tipo === 'horquilla') { const t = new THREE.Mesh(new THREE.TorusGeometry(od * .95, od * .32, 6, 18, tipo === 'ojo' ? Math.PI * 2 : Math.PI * 1.4), mat('#c9ced4', METAL)); t.position.copy(a); g.add(t); cy(r * 1.2, r * 1.2, 5, 2, '#c9ced4', METAL); return g; }
+  if (tipo === 'ojo' || tipo === 'horquilla') { const t = new THREE.Mesh(new THREE.TorusGeometry(Math.min(od * .95, 10), Math.min(od * .32, 3), 6, 24, tipo === 'ojo' ? Math.PI * 2 : Math.PI * 1.4), mat('#c9ced4', METAL)); t.position.copy(a); g.add(t); cy(r * 1.2, r * 1.2, 5, 2, '#c9ced4', METAL); return g; }
   cy(r * .62, r * .62, Math.min(largo, 8), -4, '#d5d9dd', METAL); cy(r * 1.55, r * 1.15, 6, 2.5, col, { roughness: .4 }); if (tipo === 'doble') { cy(r * 1.7, r * 1.7, 3, 6.5, col, { roughness: .4 }); } return g;
 }

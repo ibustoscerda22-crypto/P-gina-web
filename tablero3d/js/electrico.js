@@ -24,6 +24,9 @@ export function localTerms(c) {
   if (c.kind === 'sec' && !c.propio) { // polos cada 18 mm; en 3P queda ciego el primero. El cable entra por la cara de arriba o de abajo
     for (const [ls, s] of [[c.top, 1], [c.bot, -1]]) ls.forEach((id, i) => pon(id, 18 * (i + 4 - ls.length) - 36, s * 37, 25, s)); memoT.set(key, out); return out;
   }
+  if (c.kind === 'cm') { // polos cada 45 o 35 mm sobre las barras; el neutro va a la izquierda
+    const a = c.g ? 45 : 35; for (const [ls, s] of [[c.top, 1], [c.bot, -1]]) ls.forEach((id, i) => pon(id, a * (c.poles === 4 ? (i + 1) % 4 - 1.5 : i - 1), s * (c.g ? 112 : 69), c.g ? 32 : 24, s, [0, s * (c.g ? 24 : 18), 5])); memoT.set(key, out); return out;
+  }
   if (c.kind === 'psu' && c.id !== 'psasi' && !c.propio) { // conectores enchufables en el frente
     c.top.forEach((id, i) => pon(id, 16 - c.w / 2, i < 4 ? 55 - i * 5.2 : 23 - (i - 4) * 4.4, c.d + 4, 1, [i * 1.9 - 4, 7, 5 + i * .6]));
     c.bot.forEach((id, i, a) => pon(id, 16 - c.w / 2, -28 - i * (a.length > 3 ? 6 : 8), c.d + 4, -1, [3 - i * 2.4, -7, 7 - i * .7])); memoT.set(key, out); return out;
@@ -204,6 +207,29 @@ export function nuevoTag(P, cat, c) {
   if (!c.prefix) return ''; const s = new Set(P.items.map(i => i.tag)); const f = n => ['PLC', 'HMI'].includes(c.prefix) ? `${c.prefix}-${String(n).padStart(2, '0')}` : ['X', 'PTFX'].includes(c.prefix) ? `${c.prefix}-${String(n).padStart(3, '0')}` : `${c.prefix}-${String(n).padStart(2, '0')}`;
   let n = 1; while (s.has(f(n))) n++; return f(n);
 }
+/* rieles y canaletas que pisa un equipo atornillado a la placa */
+export function estorban(P, cat, x, y, c, m = 0) {
+  const x0 = x - c.w / 2 - m, x1 = x + c.w / 2 + m, y0 = y - c.h / 2 - m, y1 = y + c.h / 2 + m, out = [];
+  for (const r of P.rails) if (r.x < x1 - 1 && r.x + r.len > x0 + 1) {
+    const eq = P.items.filter(i => i.rail === r.id && cat.get(i.ref)).filter(i => { const q = cat.get(i.ref); return i.x - q.w / 2 < x1 - 1 && i.x + q.w / 2 > x0 + 1 && r.y - q.h / 2 < y1 - 1 && r.y + q.h / 2 > y0 + 1; });
+    if (eq.length) out.push({ t: eq.slice(0, 2).map(nomItem).filter(Boolean).join(', ') || 'un tope', r, eq }); if (r.y - 17.5 < y1 - 1 && r.y + 17.5 > y0 + 1) out.push({ t: 'un riel', r });
+  }
+  for (const d of P.ducts) { const h = d.o === 'h', w = h ? d.len : d.w, a = h ? d.w : d.len; if (d.x < x1 - 1 && d.x + w > x0 + 1 && d.y < y1 - 1 && d.y + a > y0 + 1) out.push({ t: 'una canaleta', d }); }
+  return out;
+}
+/* corta los rieles y canaletas horizontales que pisa el equipo; devuelve lo que no pudo despejar */
+export function hacerEspacio(P, cat, x, y, c, nid, m = 25) {
+  const q = estorban(P, cat, x, y, c, m), no = [], x0 = x - c.w / 2 - m, x1 = x + c.w / 2 + m;
+  for (const e of q) if (e.eq) no.push(e.t); else if (e.d?.o === 'v') { if (estorban({ rails: [], ducts: [e.d], items: [] }, cat, x, y, c).length) no.push('una canaleta vertical'); }
+  if (no.length) return no;
+  for (const e of q) {
+    const o = e.r || e.d; if (e.d?.o === 'v') continue; const fin = o.x + o.len, izq = x0 - o.x, der = fin - x1, lista = e.r ? P.rails : P.ducts, tr = [];
+    if (izq >= 60) tr.push({ ...o, len: izq }); if (der >= 60) tr.push({ ...o, id: tr.length ? nid('s') : o.id, x: x1, len: der });
+    if (e.r) for (const i of P.items) if (i.rail === o.id && tr[1] && i.x > x) i.rail = tr[1].id;
+    lista.splice(lista.indexOf(o), 1, ...tr);
+  }
+  return [];
+}
 /* distribución automática: canaletas perimetrales y un riel entre cada par de canaletas horizontales */
 export function estructura(W, H, prof, altos) {
   const cw = W >= 600 ? 40 : 25, ch = prof >= 250 ? 80 : 60, m = 10, rails = [], ducts = []; let n = 0; const id = p => p + (++n);
@@ -215,7 +241,7 @@ export function estructura(W, H, prof, altos) {
 }
 
 /* ---------- sección automática ---------- */
-export function seccionPara(In, temp = 40, min = 0) { if (!In) return null; return MM.find(m => m >= min && AMP[m] * FTEMP[temp] >= In) || 35; }
+export function seccionPara(In, temp = 40, min = 0) { if (!In) return null; return MM.find(m => m >= min && AMP[m] * FTEMP[temp] >= In) || MM[MM.length - 1]; }
 
 /* ---------- revisión ---------- */
 export function revisar(P, cat, A, R) {
@@ -226,7 +252,11 @@ export function revisar(P, cat, A, R) {
   for (const w of P.wires) {
     for (const k of [w.a, w.b]) hilos.set(k, (hilos.get(k) || 0) + 1);
     const n = A.netOf(w.a); if (!n) continue; const de = `${nom(unK(w.a)[0])}:${unK(w.a)[1].trim()} → ${nom(unK(w.b)[0])}:${unK(w.b)[1].trim()}`;
-    if (n.prot && n.pot !== 'PE' && AMP[w.mm] * f < n.prot) e(1, `Conductor ${n.label} (${de}) de ${String(w.mm).replace('.', ',')} mm² admite ${(AMP[w.mm] * f).toFixed(1).replace('.', ',')} A y su protección es de ${String(n.prot).replace('.', ',')} A.`, { t: 'wire', id: w.id });
+    if (n.prot && n.pot !== 'PE' && AMP[w.mm] * f < n.prot) e(1, `Conductor ${n.label} (${de}) de ${String(w.mm).replace('.', ',')} mm² admite ${(AMP[w.mm] * f).toFixed(1).replace('.', ',')} A y su protección es de ${String(n.prot).replace('.', ',')} A.${n.prot > AMP[MM[MM.length - 1]] * f ? ' Para esa corriente usa barras o cables en paralelo.' : ''}`, { t: 'wire', id: w.id });
+    if (!n.prot && n.pot !== 'PE') { // sin protección antes: al menos la corriente del equipo más chico de los que une
+      const I = Math.min(...[w.a, w.b].map(k => { const i = A.byId.get(unK(k)[0]), c = i && A.C(i); return c?.power && +i.o?.In || Infinity; })), cab = AMP[w.mm] * f;
+      if (I < Infinity && cab < I) e(1, `Conductor ${n.label} (${de}) de ${String(w.mm).replace('.', ',')} mm² admite ${cab.toFixed(1).replace('.', ',')} A y el equipo es de ${String(I).replace('.', ',')} A.${I > AMP[MM[MM.length - 1]] * f ? ' Para esa corriente usa barras o cables en paralelo.' : ''}`, { t: 'wire', id: w.id });
+    }
     if (n.pot === 'PE' && w.color !== 'verde-amarillo') e(1, `La tierra ${de} no es verde-amarillo.`, { t: 'wire', id: w.id });
     if (n.pot !== 'PE' && w.color === 'verde-amarillo') e(2, `${de} usa verde-amarillo y no es tierra.`, { t: 'wire', id: w.id });
     for (const k of [w.a, w.b]) { const c = A.C(A.byId.get(unK(k)[0]) || {}); if (c?.maxmm && w.mm > c.maxmm) e(1, `${nom(unK(k)[0])} admite hasta ${c.maxmm} mm² y recibe ${w.mm} mm².`, { t: 'wire', id: w.id }); }
@@ -247,6 +277,7 @@ export function revisar(P, cat, A, R) {
     if (c.mount === 'din') { const r = P.rails.find(r => r.id === it.rail); if (r && (it.x - c.w / 2 < r.x - .5 || it.x + c.w / 2 > r.x + r.len + .5)) e(1, `${n} sobresale del riel.`, s); if (r) for (const d of P.ducts) if (d.o === 'h' && it.x > d.x && it.x < d.x + d.len) { const top = r.y + c.h / 2, bot = r.y - c.h / 2; if (top > d.y + 1 && bot < d.y + d.w - 1) { e(1, `${n} choca con una canaleta; separa el riel.`, s); break; } } }
     if (c.mount !== 'field' && c.mount !== 'door' && c.d + RAILH + 20 > P.enc.d) e(1, `${n} mide ${c.d} mm de fondo y casi toca la puerta (gabinete de ${P.enc.d} mm).`, s);
     if (c.mount === 'plate') for (const o of A.items) if (o.id < it.id && A.C(o).mount === 'plate') { const q = A.C(o); if (Math.abs(o.x - it.x) < (q.w + c.w) / 2 - .5 && Math.abs(o.y - it.y) < (q.h + c.h) / 2 - .5) e(1, `${n} se superpone con ${nomItem(o)}.`, s); }
+    if (c.mount === 'plate') { const q = estorban(P, cat, it.x, it.y, c); if (q.length) e(1, `${n} queda encima de ${[...new Set(q.map(x => x.t))].join(' y ')}. Selecciónalo y usa «Hacerle espacio», o muévelo.`, s); }
   }
   for (const d of P.ducts) { const p = R.lleno.get(d.id); if (p > 60) e(1, `Canaleta ${d.w}x${d.h} ocupada al ${Math.round(p)} %; conviene no pasar de 60 %.`, { t: 'duct', id: d.id }); }
   return out.sort((a, b) => b.sev - a.sev);

@@ -1,5 +1,5 @@
 // Listas de materiales, cables y punteras; lectura de BOM externos. Sin DOM.
-import { FER, TERMINALES, POTNOM, codigo, rating } from './catalogo.js';
+import { BASE, FER, TERMINALES, POTNOM, codigo, rating } from './catalogo.js';
 import { unK, nomItem } from './electrico.js';
 
 const mmTxt = m => String(m).replace('.', ',');
@@ -61,13 +61,16 @@ export function clasificar(txt) {
   const P = num(t, /(\d)\s*(?:p\b|x\s*[bcd]?\s*\d)/) || (/tetrapol/.test(t) ? 4 : /tripol|trifas/.test(t) ? 3 : /bipol/.test(t) ? 2 : /unipol|monopol/.test(t) ? 1 : null);
   const In = num(t, /(?:x|\b)[bcd]?\s*(\d+(?:[.,]\d+)?)\s*a\b/), cv = (t.match(/\b(?:\dx)?([bcd])\s?\d{1,2}\s*a?\b/) || t.match(/curva\s*([bcd])/) || [])[1];
   if (cod) return r(cod[1]);
+  const lv = t.match(/lv4(29|30|31|32)(\d{3})/), cm = (na, I, p) => { const g = I > 250; return r(`nsx${na ? 'na' : ''}${g ? 630 : 250}_${p === 4 ? 4 : 3}`, { In: (g ? [400, 630] : na ? [100, 160, 250] : [16, 25, 32, 40, 50, 63, 80, 100, 125, 160, 200, 250]).find(x => x >= I) || 630 }); };
+  if (lv) for (const c of BASE) if (c.kind === 'cm') for (const I of c.opts.In) if (codigo(c, { In: I }).toLowerCase() === lv[0]) return r(c.id, { In: I });
+  if (/caja moldeada|molded case|moulded case|\bmccb\b|\bnsx\s?\d/.test(t) && !/accesorio|cubre|manilla|mando|bobina/.test(t)) { const x = num(t, /nsx\s?(\d+)/); return cm(/seccionador|switch.disconnector|nsx\s?\d+\s?na\b/.test(t), In || x || 100, P); }
   const a9 = t.match(/a9f79([1-4])(\d\d)/); if (a9) return r('mcb' + a9[1], { In: +a9[2], curva: 'C' });
   if (/cable|conductor|manguera|conector|cordset|prensa|gland|patch|robot(?!.*tm)|tornill|perno|soporte|bracket/.test(t)) return no;
   if (/diferencial|rccb|residual/.test(t)) return r(P === 2 ? 'rcd2' : 'rcd4', { In: In || 40, sens: /300\s*ma/.test(t) ? '300 mA' : '30 mA' });
   if (/guardamotor|motor circuit/.test(t)) return r('gmot', { In: In || 4 });
-  if (/seccionador|interruptor general|switch disconnector/.test(t)) return r(P === 3 ? 'sec3' : 'sec4', { In: In || 40 });
+  if (/seccionador|interruptor general|switch disconnector/.test(t)) return In > 80 ? cm(true, In, P) : r(P === 3 ? 'sec3' : 'sec4', { In: In || 40 });
   if (/portafusible|fuse (holder|terminal)|porta fusible/.test(t)) return r(/borne|terminal|5x20/.test(t) ? 'fusb' : 'pfus1', In ? { In } : null);
-  if (/automatico|disyuntor|termomag|circuit breaker|\bmcb\b/.test(t)) return r('mcb' + (P || 1), { In: In || 10, curva: (cv || 'c').toUpperCase() });
+  if (/automatico|disyuntor|termomag|circuit breaker|\bmcb\b/.test(t)) return In > 63 ? cm(false, In, P) : r('mcb' + (P || 1), { In: In || 10, curva: (cv || 'c').toUpperCase() });
   if (/repartidor/.test(t)) return r('rep4');
   if (/sobretension|surge|\bdps\b/.test(t)) return r('spd4');
   if (/enchufe.*(din|riel)|magic|toma.*riel/.test(t)) return r('ench');
