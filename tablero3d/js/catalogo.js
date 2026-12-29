@@ -30,6 +30,12 @@ for (const p of [3, 4]) add({
   brand: 'Schneider Compact INS', w: 90, h: 85, d: 79, conf: true, poles: p, power: true, top: odd(p), bot: seq(p, i => String(2 * i + 2)), links: pares(p),
   opts: { In: [40, 63, 80], color: ['rojo', 'negro'] }, def: { In: 40, color: 'rojo' }
 });
+// Seccionador de entrada con el mando en la puerta. El 4P es el 3P más el polo de neutro VZ, que va al costado. mmIn = cable flexible máximo según la corriente
+for (const p of [3, 4]) add({
+  id: `secp${p}`, cat: 'Protección', kind: 'secp', sym: 'polos', pol: 'sec', mount: 'door', prefix: 'SP', name: `Seccionador en puerta ${p}P`, desc: `Interruptor seccionador ${POL[p]} para puerta, mando rojo y amarillo con candado`,
+  brand: 'Schneider TeSys Vario', w: p === 4 ? 80 : 60, h: 83, d: 60, sale: 34, poles: p, power: true, top: p === 4 ? ['1', '3', '5', 'N'] : odd(3), bot: p === 4 ? ['2', '4', '6', "N'"] : ['2', '4', '6'],
+  links: [['1', '2'], ['3', '4'], ['5', '6'], ...(p === 4 ? [['N', "N'"]] : [])], mmIn: { 40: 6, 63: 16 }, opts: { In: [40, 63, 80] }, def: { In: 63 }
+});
 // Caja moldeada Compact NSX: dos tamaños (hasta 250 A y 400-630 A). m3d = malla que usa; van atornillados a la placa. El fondo incluye la palanca
 for (const na of [false, true]) for (const g of [false, true]) for (const p of [3, 4]) add({
   id: `nsx${na ? 'na' : ''}${g ? 630 : 250}_${p}`, m3d: `nsx${g ? na ? 'n' : 'l' : 's'}${p}`, cat: 'Protección', kind: 'cm', na, g, sym: 'polos', pol: na ? 'sec' : 'mcb', mount: 'plate', prefix: na ? 'SP' : 'TM', ojo: true,
@@ -138,6 +144,7 @@ export function codigo(c, o = {}) {
   if (c.id === 'rcd4' && o.sens === '30 mA') return { 'A25': 'A9R21425', 'A40': 'A9R21440', 'A63': 'A9R21463' }[o.tipo + o.In] || '';
   if (c.id === 'rcd4' && o.sens === '300 mA S') return { 'AC40': 'A9R15440', 'A40': 'A9R25440', 'A63': 'A9R25463', 'A-SI40': 'A9R35440', 'A-SI63': 'A9R35463' }[o.tipo + o.In] || '';
   if (c.id === 'gmot') return { 1: 'GV2ME05', 1.6: 'GV2ME06', 2.5: 'GV2ME07', 4: 'GV2ME08', 6.3: 'GV2ME10', 10: 'GV2ME14', 14: 'GV2ME16', 18: 'GV2ME20', 25: 'GV2ME22', 32: 'GV2ME32' }[o.In] || '';
+  if (c.kind === 'secp') { const b = { 40: ['VCF2', 'VZ11'], 63: ['VCF3', 'VZ12'], 80: ['VCF4', 'VZ12'] }[o.In]; return b ? b.slice(0, c.poles - 2).join(' + ') : ''; }
   if (c.kind === 'sec' && c.brand) { const b = { 40: 28900, 63: 28902, 80: 28904 }[o.In]; return b ? String(b + c.poles - 3 + (o.color === 'negro' ? 0 : 16)) : ''; }
   if (c.id === 'pil') return { blanco: 'XB5AVB1', verde: 'XB5AVB3', rojo: 'XB5AVB4', amarillo: 'XB5AVB5', azul: 'XB5AVB6' }[o.color] || '';
   if (c.id === 'pul') return { blanco: 'XB5AA11', verde: 'XB5AA31', azul: 'XB5AA61' }[o.color] || '';
@@ -147,7 +154,7 @@ export function rating(c, o = {}) {
   const n = v => String(v).replace('.', ',');
   if (c.kind === 'mcb') return `${c.poles}x${o.curva}${n(o.In)}A`;
   if (c.kind === 'rcd') return `${c.poles}x${n(o.In)}A ${o.sens}${o.tipo ? ' clase ' + o.tipo : ''}`;
-  if (c.kind === 'sec' || c.kind === 'cm') return `${c.poles}x${n(o.In)}A`;
+  if (['sec', 'secp', 'cm'].includes(c.kind)) return `${c.poles}x${n(o.In)}A`;
   if (o.In) return `${n(o.In)}A`;
   if (c.kind === 'psu') return `${c.emit['+'] === '+24' ? '24V' : '30V'}/${c.amp}A`;
   return '';

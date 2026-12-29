@@ -68,6 +68,7 @@ export function clasificar(txt) {
   if (/cable|conductor|manguera|conector|cordset|prensa|gland|patch|robot(?!.*tm)|tornill|perno|soporte|bracket/.test(t)) return no;
   if (/diferencial|rccb|residual/.test(t)) return r(P === 2 ? 'rcd2' : 'rcd4', { In: In || 40, sens: /300\s*ma/.test(t) ? /selectiv|tipo s\b|300\s*ma[- ]?s\b/.test(t) ? '300 mA S' : '300 mA' : '30 mA' });
   if (/guardamotor|motor circuit/.test(t)) return r('gmot', { In: In || 4 });
+  if (/\bvcf[2-4]\b/.test(t) || /seccionador|switch disconnector/.test(t) && /puerta|on door/.test(t) && !(In > 80)) return r(P === 4 || /\bvz1[12]\b/.test(t) ? 'secp4' : 'secp3', { In: { 2: 40, 3: 63, 4: 80 }[t.match(/\bvcf([2-4])\b/)?.[1]] || (In <= 40 && In ? 40 : In > 63 ? 80 : 63) });
   if (/seccionador|interruptor general|switch disconnector/.test(t)) return In > 80 ? cm(true, In, P) : r(P === 3 ? 'sec3' : 'sec4', { In: In || 40 });
   if (/portafusible|fuse (holder|terminal)|porta fusible/.test(t)) return r(/borne|terminal|5x20/.test(t) ? 'fusb' : 'pfus1', In ? { In } : null);
   if (/automatico|disyuntor|termomag|circuit breaker|\bmcb\b/.test(t)) return In > 63 ? cm(false, In, P) : r('mcb' + (P || 1), { In: In || 10, curva: (cv || 'c').toUpperCase() });
