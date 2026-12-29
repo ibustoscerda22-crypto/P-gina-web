@@ -21,6 +21,9 @@ export function localTerms(c) {
     for (const [ls, k] of [[c.top.slice(1), -1], [c.bot, 1]]) ls.forEach((id, i) => { const y = 16.6 - i * 4.9, s = i < 5 ? 1 : -1, n = s > 0 ? i : 8 - i; pon(id, k * 7, y, c.d, s, [k * (2 + n * 2.1), s * 4, 6 + n * .8]); });
     memoT.set(key, out); return out;
   }
+  if (c.kind === 'sec' && !c.propio) { // polos cada 18 mm; en 3P queda ciego el primero. El cable entra por la cara de arriba o de abajo
+    for (const [ls, s] of [[c.top, 1], [c.bot, -1]]) ls.forEach((id, i) => pon(id, 18 * (i + 4 - ls.length) - 36, s * 37, 25, s)); memoT.set(key, out); return out;
+  }
   if (c.kind === 'psu' && c.id !== 'psasi' && !c.propio) { // conectores enchufables en el frente
     c.top.forEach((id, i) => pon(id, 16 - c.w / 2, i < 4 ? 55 - i * 5.2 : 23 - (i - 4) * 4.4, c.d + 4, 1, [i * 1.9 - 4, 7, 5 + i * .6]));
     c.bot.forEach((id, i, a) => pon(id, 16 - c.w / 2, -28 - i * (a.length > 3 ? 6 : 8), c.d + 4, -1, [3 - i * 2.4, -7, 7 - i * .7])); memoT.set(key, out); return out;
@@ -119,6 +122,14 @@ export function analizar(P, cat) {
   for (const w of P.wires) if (w.num) { const n = netOf(w.a); if (n) n.label = w.num; }
   for (const it of items) if (!visto.has(it.id)) orden.push(it.id);
   return { nets: [...nets.values()], netOf, orden, conf, byId, C, items, energ: visto };
+}
+
+/* ---------- marcas ---------- */
+/* La marca es del punto eléctrico: la comparten todos los cables unidos por un borne o un PTFIX, y cambia al pasar por un equipo. */
+export function marcar(P, A, w, t) { const n = A.netOf(w.a); if (!n) return 0; t = String(t ?? '').trim(); for (const x of n.wires) if (t) x.num = t; else delete x.num; return n.wires.length; }
+export function marcasSerie(t, n) { // «R-010» con 3 conductores: R-010, R-011, R-012. También acepta la lista separada por comas
+  const l = String(t || '').split(',').map(s => s.trim()).filter(Boolean); if (!l.length) return Array(n).fill('');
+  while (l.length < n) { const m = l[l.length - 1].match(/^(.*?)(\d+)(\D*)$/); l.push(m ? m[1] + String(+m[2] + 1).padStart(m[2].length, '0') + m[3] : `${l[l.length - 1]}-${l.length + 1}`); } return l.slice(0, n);
 }
 
 /* ---------- ruteo por canaletas ---------- */
@@ -222,6 +233,8 @@ export function revisar(P, cat, A, R) {
     if (R.rutas.get(w.id)?.sinCanal) e(0, `${de} no pasa por canaleta.`, { t: 'wire', id: w.id });
   }
   for (const [k, n] of hilos) if (n > 2) e(1, `${nom(unK(k)[0])}:${unK(k)[1].trim()} tiene ${n} conductores en un mismo borne; agrega un borne o un distribuidor.`, { t: 'item', id: unK(k)[0] });
+  const usadas = new Map(); for (const n of A.nets) if (n.wires.length && n.label && n.pot !== 'PE') usadas.set(n.label, [...(usadas.get(n.label) || []), n]);
+  for (const [t, l] of usadas) if (l.length > 1 && l.some(n => n.wires.some(w => w.num))) e(1, `La marca ${t} se repite en ${l.length} puntos que no están unidos: ${l.slice(0, 3).map(n => { const [i, b] = unK(n.wires[0].a); return `${nom(i)}:${b.trim()}`; }).join(', ')}.`, { t: 'wire', id: l[1].wires[0].id });
   const tags = new Map(), clase = (p, s) => s === 'L' ? /^L\d/.test(p) : s === 'NL' ? p === 'N' || /^L\d/.test(p) : p === s || p === 'S';
   for (const it of A.items) {
     const c = A.C(it), n = nomItem(it), s = { t: 'item', id: it.id };

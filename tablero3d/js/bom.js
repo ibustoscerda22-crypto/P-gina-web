@@ -28,6 +28,12 @@ export function listaCables(P, cat, A, R) {
   });
 }
 
+/* manguitos para imprimir: uno en cada extremo del conductor */
+export function listaMarcas(P, A) {
+  const g = new Map(); for (const w of P.wires) { const n = A.netOf(w.a), k = `${n?.label}|${w.mm}`, x = g.get(k) || { marca: n?.label || '', mm: w.mm, pot: POTNOM[n?.pot] || '', cant: 0, en: new Set() }; x.cant += 2; for (const q of [w.a, w.b]) { const [i, t] = unK(q); x.en.add(`${nomItem(A.byId.get(i) || {})}:${t.trim()}`); } g.set(k, x); }
+  return [...g.values()].map(x => ({ ...x, en: [...x.en].join(', ') })).sort((a, b) => a.marca.localeCompare(b.marca, 'es', { numeric: true }) || a.mm - b.mm);
+}
+
 /* ---------- lectura de BOM externos ---------- */
 const sinT = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 const COLS = { cant: /^(qty|cant|cantidad|ctd|q\b|unid|total)/, desc: /(descrip|detalle|nombre|item|componente|producto)/, cod: /(codigo|part ?n|p\/n|referencia|modelo|mlfb|n.? parte|sku)/, marca: /(fabricante|marca|manufact|proveedor)/ };

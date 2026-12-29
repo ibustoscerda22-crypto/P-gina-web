@@ -24,9 +24,23 @@ const modular = (h, d, n = .5) => { const a = h / 2, s = d * .64, k = h * n / 2;
 
 const GR = '#e3e5e8', OSC = '#2b3038';
 const B = {
+  ins(p, c, it) { // Compact INS40-80: cotas H, L y P del catálogo LVPED213024
+    const k = '#2f343b', o = '#0d0f12', neg = it?.o?.color === 'negro', am = neg ? '#434951' : '#f5c60c', ma = neg ? '#1b1d21' : '#c4161d', os = neg ? '#0b0c0e' : '#6f0a10', ciego = 4 - c.poles;
+    p.caja(72.6, 80, 34, -8.6, 0, 0, k, .6);
+    for (let i = 0; i < 4; i++) { const x = -36 + 18 * i; for (const s of [-1, 1]) { p.caja(17.3, 18.4, 42.4, x, s * 31.3, .6, k, .7); p.caja(9.4, 5, 11, x, s * 38.2, 21, o, 1.2); if (i < ciego) { p.caja(9, 11, .5, x, s * 30, 42.7, o, .6); continue; }
+      p.cil(4.3, .4, x, s * 28.9, 42.8, o, 'z', {}, 24); p.cil(3.5, .7, x, s * 28.9, 42.9, '#c2bfa9', 'z', METAL, 20); p.caja(5, .8, .25, x, s * 28.9, 43.5, '#33362f', .05); p.caja(.8, 5, .25, x, s * 28.9, 43.5, '#33362f', .05); } }
+    for (const x of [-27, 9]) for (const s of [-1, 1]) p.caja(3.4, 4.4, .4, x, s * 28.4, 42.9, o, .2);
+    p.caja(15.8, 85, 39, 36.4, 0, 4, k, .9); for (const s of [-1, 1]) p.caja(14, 14.5, .5, 36.6, s * 34, 42.8, '#282c32', .5);
+    const t = new THREE.TorusGeometry(3.8, 1.3, 8, 22); t.translate(0, 43.4, 5); p.add(t, k);
+    p.perfil([[30, -24.4], [46, -24.4], [47, -22.6], [60, -22.6], [61.8, -21], [62.5, -18], [62.5, 18], [61.8, 21], [60, 22.6], [47, 22.6], [46, 24.4], [30, 24.4]], 89.8, am);
+    const cono = (a, b, z0, z1) => { const g = new THREE.CylinderGeometry(b, a, z1 - z0, 40); g.rotateX(Math.PI / 2); g.translate(0, 0, (z0 + z1) / 2); p.add(g, ma, { roughness: .45 }); }; cono(14.4, 14, 62.5, 67); cono(14, 8.6, 67, 73.5);
+    const f = new THREE.Shape(); f.moveTo(-17.3, 2.6); f.bezierCurveTo(-11, 4, -8, 8.6, 0, 8.8); f.bezierCurveTo(7, 8.6, 10, 5.4, 20, 5.2); f.lineTo(38, 3.9); f.lineTo(38, -3.9); f.lineTo(20, -5.2); f.bezierCurveTo(10, -5.4, 7, -8.6, 0, -8.8); f.bezierCurveTo(-8, -8.6, -11, -4.4, -17.3, -2.6);
+    const g = new THREE.ExtrudeGeometry(f, { depth: 11.4, bevelThickness: 1.4, bevelSize: 1.2, bevelOffset: -1.2, bevelSegments: 3, curveSegments: 14 }); g.translate(0, 0, 66.2); p.add(g, ma, { roughness: .45 });
+    p.caja(3.4, 7, 11, 37.2, 0, 67, '#16181b', .8); p.caja(9, 3.4, .5, 31.6, 0, 78.7, '#16181b', .2); for (let i = 0; i < 5; i++) p.caja(.6, 3.2, .4, 28.6 + i * 1.5, 0, 79, '#3b3f45', .05);
+    for (const x of [17.5, 24.5]) p.cil(2.3, .5, x, .2, 78.8, os, 'z', {}, 20); p.caja(5, .9, .3, -13.4, 0, 78.4, '#f4f4f2', .05);
+  },
   modular(p, c, o) {
-    const w = c.w - .4, k = c.d; if (c.kind === 'sec') { p.perfil([[0, -c.h / 2], [k * .62, -c.h / 2], [k * .62, -c.h * .36], [k * .8, -c.h * .34], [k * .8, c.h * .34], [k * .62, c.h * .36], [k * .62, c.h / 2], [0, c.h / 2]], w, '#5a6068'); p.caja(w - 6, c.h * .66, 1, 0, 0, k * .8 - .4, '#f2c500', 2); p.cil(12, 5, 0, 0, k * .8, '#c81e25', 'z', {}, 32); p.caja(10, 33, 9, 0, 0, k * .8 + 4, '#c81e25', 2.5); p.cil(3.2, .5, 0, -11, k * .8 + 13, '#5d0d12'); }
-    else { p.perfil(modular(c.h, k), w, GR); const n = c.poles || 1, pw = w / n; if (c.kind === 'pfus') p.perfil([[k * .5, -20], [k + 2, -16], [k + 6, 12], [k * .7, 21]], w - 4, '#f3f4f5'); else for (let i = 0; i < n; i++) p.caja(pw * .5, 13, 9, -w / 2 + pw * (i + .5), -11, k - 1, OSC, 1.5); }
+    const w = c.w - .4, k = c.d; { p.perfil(modular(c.h, k), w, GR); const n = c.poles || 1, pw = w / n; if (c.kind === 'pfus') p.perfil([[k * .5, -20], [k + 2, -16], [k + 6, 12], [k * .7, 21]], w - 4, '#f3f4f5'); else for (let i = 0; i < n; i++) p.caja(pw * .5, 13, 9, -w / 2 + pw * (i + .5), -11, k - 1, OSC, 1.5); }
     this.bocas(p, c);
   },
   bocas(p, c) { for (const t of localTerms(c)) { const r = Math.min(3.2, c.w / 8); p.cil(r, 1.2, t.x, t.y - t.s * 4, c.d * .64 - .4, '#6d747d', 'z', METAL, 12); } },
@@ -105,7 +119,7 @@ const B = {
   },
   libre(p, c) { p.caja(c.w - .4, c.h, c.d, 0, 0, 0, '#c4cad2', 1.5); p.caja(c.w - 5, c.h * .5, 1, 0, 0, c.d - .3, '#eef0f3', .6); for (const t of localTerms(c)) p.cil(Math.min(2.2, c.w / 8), .8, t.x, t.y, c.d - .4, '#6d747d', 'z', METAL, 10); }
 };
-const CUAL = { mcb: 'modular', rcd: 'modular', sec: 'modular', gmot: 'modular', pfus: 'modular', fusb: 'borne', enchufe: 'ench', pulsador: 'piloto', rele: 'rele' };
+const CUAL = { mcb: 'modular', rcd: 'modular', sec: 'ins', gmot: 'modular', pfus: 'modular', fusb: 'borne', enchufe: 'ench', pulsador: 'piloto', rele: 'rele' };
 
 /* ---------- mallas propias ---------- */
 const b64 = (s, T) => { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return new T(u.buffer); };
@@ -129,7 +143,7 @@ function etiqueta(lineas, w, h) {
 
 /* ---------- impresiones del fabricante: [dibujo, ancho, alto, x, y, z fijo] ---------- */
 const IMP = {
-  mcb: c => [['mcb', c.w - .7, 17.2, 0, 14.6]], rcd: c => [['rcd', c.w - .7, 17.2, 0, 14.6]], gmot: (c, ml) => [['gmot', 42.5, 19.4, 0, -11.2, 'max'], ...(ml ? [['boton', 7, 7, -2.8, 6.2, 'max']] : [])], pfus: () => [['pfus', 16.6, 19, 0, -9, 'max']], sec: c => [['sec', c.w - 7, c.h * .65, 0, 0, c.d * .8 + .8]], spd: c => [['spd', c.w - .8, 18, 0, 13, c.d + .7]],
+  mcb: c => [['mcb', c.w - .7, 17.2, 0, 14.6]], rcd: c => [['rcd', c.w - .7, 17.2, 0, 14.6]], gmot: (c, ml) => [['gmot', 42.5, 19.4, 0, -11.2, 'max'], ...(ml ? [['boton', 7, 7, -2.8, 6.2, 'max']] : [])], pfus: () => [['pfus', 16.6, 19, 0, -9, 'max']], sec: () => [['sec', 88, 40, 0, 0, 63]], spd: c => [['spd', c.w - .8, 18, 0, 13, c.d + .7]],
   cont: (c, ml) => c.seg ? [['contS', c.w - 1, c.h * .46, 0, 0]] : [['cont', c.w - 1.2, 28.6, 0, 0]], rseg: c => [c.id === 'xpsuaf' ? ['xpsuaf', c.w - 1, 95, 0, 0] : c.id === 'psr' ? ['psr', c.w - 1.4, 71, 0, 0] : ['bws', c.w - 1.4, 60, 0, 0]], rele: c => [['rele', c.w - .8, c.h * .33, 0, 0]],
   psu: c => c.id === 'psasi' ? [['asi', c.w - 2, 92, 0, 0]] : [['psu', c.w - 1.4, 129, 0, 0, c.d + .05]], modulo: c => c.id === 'plc' ? [['s7', c.w - 1.2, 74, 0, 0]] : c.id === 'gwasi' ? [['gw', c.w, c.h, 0, 0, c.d - .8]] : [['io', c.w - 1.2, c.h * .55, 0, 0]],
   switch: c => [['sw', c.w - .8, c.h - 1, 0, 0, c.d + .1]], vdf: (c, ml) => c.id === 'pf525' ? [['pf', c.w - 2, c.h - 3, 0, 0, c.d]] : !ml ? [['vdf', c.w * .8, c.h * .4, 0, c.h * .2]] : c.id === 'vdf1' ? [['atvd', 34, 12, 16, 58, 'max'], ['atv', 64, 26, 16, -16]] : [['atvd', 34, 12, 31, 72, 'max'], ['atv', 62, 26, 31, -16]], enchufe: c => [['ench', c.w - 5.4, 45, 0, 0, c.d + 1]], ptfix: c => [['ptfix', 4.2, 44, 0, -2, c.d + .1]], rep: c => [['rep', c.w - 4, c.h - 4, 0, 0, c.d + .6]], hmi: c => [['ktp', c.w - 5, c.h - 5, 0, 0, 6.5]], seta: () => [['pe', 60, 60, 0, 0, .8]]
@@ -138,12 +152,12 @@ const RAY = new THREE.Raycaster();
 function zFrente(base, w, h, x, y, mx) { base.updateMatrixWorld(true); const z = []; for (let i = 0; i < 5; i++) for (let j = 0; j < 5; j++) { RAY.set(new THREE.Vector3(x + w * (i - 2) * .19, y + h * (j - 2) * .19, 2000), new THREE.Vector3(0, 0, -1)); const q = RAY.intersectObject(base, true)[0]; if (q) z.push(q.point.z); } z.sort((a, b) => a - b); return z.length ? z[mx ? z.length - 1 : Math.floor(z.length * .6)] : 0; }
 const PR = new Map();
 function impresos(c, it, base, ml) {
-  const o = it?.o || c.def || {}, k = [c.id, c.w, c.h, c.d, c.name, c.brand, c.code, o.In, o.curva, o.sens].join('|'); let L = PR.get(k); if (L && L.ml === ml) return L; if (PR.size > 160) { for (const l of PR.values()) for (const m of l) { m.material.map.dispose(); m.material.dispose(); m.geometry.dispose(); } PR.clear(); }
+  const o = it?.o || c.def || {}, k = [c.id, c.w, c.h, c.d, c.name, c.brand, c.code, o.In, o.curva, o.sens, c.kind === 'sec' ? o.color : ''].join('|'); let L = PR.get(k); if (L && L.ml === ml) return L; if (PR.size > 160) { for (const l of PR.values()) for (const m of l) { m.material.map.dispose(); m.material.dispose(); m.geometry.dispose(); } PR.clear(); }
   const lib = c.propio && !ml, lista = lib ? [['libre', Math.max(4, c.w - 3), c.h * .5, 0, 0]] : c.propio || ml?.de ? [] : IMP[c.kind]?.(c, ml) || [];
   L = lista.map(([f, w, h, x, y, z]) => { const q = new Lienzo(w, h); F[f](q, c, o); const m = q.malla(); m.position.set(x, y, (typeof z === 'number' ? z : zFrente(base, w, h, x, y, z)) + .12); return m; }); L.ml = ml; PR.set(k, L); return L;
 }
 /* dónde va la etiqueta del equipo: [y, alto, z o null para apoyarla en el frente] */
-const ETI = { mcb: [-27.4, 6], rcd: [-27.4, 6], gmot: [-27, 7], pfus: [-24, 5.4], sec: [-34.5, 8], spd: [-34, 7], cont: c => [-c.h * .31, 7], rseg: c => c.id === 'xpsuaf' ? [15, 6.4] : [c.id === 'psr' ? 31 : 13, 5], psu: c => c.id === 'psasi' ? [-41, 9] : [-15.4, 6.4], modulo: c => c.id === 'plc' ? [18, 8] : c.id === 'gwasi' ? [40, 0] : [-23, 8], switch: c => [-c.h / 2 + 6.5, 7], vdf: c => c.id === 'pf525' ? [-22, 9] : [c.h * .08, 10], enchufe: [-31, 7], rep: [-41, 7] };
+const ETI = { mcb: [-27.4, 6], rcd: [-27.4, 6], gmot: [-27, 7], pfus: [-24, 5.4], sec: [-34, 5.6, 36.6, 13.4], spd: [-34, 7], cont: c => [-c.h * .31, 7], rseg: c => c.id === 'xpsuaf' ? [15, 6.4] : [c.id === 'psr' ? 31 : 13, 5], psu: c => c.id === 'psasi' ? [-41, 9] : [-15.4, 6.4], modulo: c => c.id === 'plc' ? [18, 8] : c.id === 'gwasi' ? [40, 0] : [-23, 8], switch: c => [-c.h / 2 + 6.5, 7], vdf: c => c.id === 'pf525' ? [-22, 9] : [c.h * .08, 10], enchufe: [-31, 7], rep: [-41, 7] };
 const GEO = new Map(), ZE = new Map();
 export function modelo(c, it, mallas) {
   const G = new THREE.Group(), color = it?.o?.color || '', key = c.id + '|' + color + '|' + [c.w, c.h, c.d, c.rev || 0]; let base = GEO.get(key); const ml = mallas.get(c.id);
@@ -155,7 +169,7 @@ export function modelo(c, it, mallas) {
     else if (it.pos || c.kind === 'fusb') { const l = etiqueta([it.pos ? String(it.pos) : t], it.pos ? 4.6 : 15, Math.min(5.6, c.w - 1)); if (!it.pos) l.rotation.z = Math.PI / 2; l.position.set(0, 0, c.d + (c.kind === 'fusb' ? .4 : .9)); G.add(l); }
     else if (c.kind === 'ptfix') { const l = etiqueta([t], 14, 5); l.position.set(6.4, 23.6, c.d + .5); G.add(l); }
     else if (c.w < 14) { const l = etiqueta([t], c.kind === 'rele' ? 15 : 17, Math.min(5, c.w - 1)); l.rotation.z = Math.PI / 2; const y = c.kind === 'rele' ? -c.h * .25 : -29; if (!ZE.has(key)) ZE.set(key, zFrente(base, 2, 8, 0, y)); l.position.set(0, y, ZE.get(key) + 2.4); G.add(l); }
-    else { const e = c.propio || ml?.de ? [c.h * .32, 7] : (typeof ETI[c.kind] === 'function' ? ETI[c.kind](c) : ETI[c.kind]) || [0, 8], gw = c.id === 'gwasi', psu = c.kind === 'psu' && c.id !== 'psasi', h = gw ? 6 : e[1], w = gw ? 30 : psu ? Math.min(24, c.w - 12) : Math.min(c.w - 2, h * 4.4), x = gw ? -37 : psu ? 3.4 : 0; if (!ZE.has(key)) ZE.set(key, zFrente(base, w * .8, h, x, e[0])); const l = etiqueta([t], w, h); l.position.set(x, e[0], Math.max(ZE.get(key), gw || c.id === 'pf525' ? c.d - .2 : 0) + .45); G.add(l); }
+    else { const e = c.propio || ml?.de ? [c.h * .32, 7] : (typeof ETI[c.kind] === 'function' ? ETI[c.kind](c) : ETI[c.kind]) || [0, 8], gw = c.id === 'gwasi', psu = c.kind === 'psu' && c.id !== 'psasi', h = gw ? 6 : e[1], w = e[3] || (gw ? 30 : psu ? Math.min(24, c.w - 12) : Math.min(c.w - 2, h * 4.4)), x = e[2] ?? (gw ? -37 : psu ? 3.4 : 0); if (!ZE.has(key)) ZE.set(key, zFrente(base, w * .8, h, x, e[0])); const l = etiqueta([t], w, h); l.position.set(x, e[0], Math.max(ZE.get(key), gw || c.id === 'pf525' ? c.d - .2 : 0) + .45); G.add(l); }
   }
   G.userData.item = it?.id; return G;
 }
@@ -180,6 +194,22 @@ export function conductor(w, ruta, od, col, sel) {
   const g0 = tubo(pts, R, 7), m = new THREE.Mesh(g0, sel ? mat(k, { emissive: '#1240e0', emissiveIntensity: .9 }) : mat(k, { roughness: .45 })); m.userData.wire = w.id; g.add(m);
   if (col === 'verde-amarillo') { const f = new THREE.Mesh(tubo(pts, R * 1.03, 7, 2), mat('#f2d21f', { roughness: .45 })); f.userData.wire = w.id; g.add(f); }
   return g;
+}
+/* marca del conductor: manguito blanco con el texto a lo largo, repetido alrededor para leerlo de cualquier lado */
+const MA = new Map();
+function pielMarca(t, L, r) {
+  const k = [t, L, r].join('|'); if (MA.has(k)) return MA.get(k); if (MA.size > 500) { for (const m of MA.values()) { m.map.dispose(); m.dispose(); } MA.clear(); }
+  const C = 2 * Math.PI * r, e = 14, cv = document.createElement('canvas'), x = cv.getContext('2d'); cv.width = Math.round(C * e); cv.height = Math.round(L * e); x.fillStyle = '#fdfdf8'; x.fillRect(0, 0, cv.width, cv.height); x.fillStyle = '#0b0d12'; x.textAlign = 'center'; x.textBaseline = 'middle';
+  let f = Math.min(3.4, C / 3 * .8) * e; x.font = `700 ${f}px Arial`; const a = x.measureText(t).width; if (a > cv.height * .9) x.font = `700 ${f * cv.height * .9 / a}px Arial`;
+  for (const u of [1 / 6, .5, 5 / 6]) { x.save(); x.translate(cv.width * u, cv.height / 2); x.rotate(-Math.PI / 2); x.fillText(t, 0, 0); x.restore(); }
+  const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 8; const m = new THREE.MeshStandardMaterial({ map: tx, roughness: .6 }); MA.set(k, m); return m;
+}
+export function marca(w, t, pts, od) { // pts parte en el borne; queda en el primer tramo recto con espacio después de la puntera
+  t = String(t); const r = Math.max(1.75, od * .62), L = Math.max(7, t.length * Math.min(3.4, 2 * Math.PI * r / 3 * .8) * .62 + 2); let mejor = null;
+  for (let i = 0, s = 0; i < pts.length - 1 && s < 90; i++) { const a = new THREE.Vector3(...pts[i]), b = new THREE.Vector3(...pts[i + 1]), D = a.distanceTo(b), d0 = Math.max(i ? 1.5 : 0, 9 - s), libre = D - d0; if (!mejor || libre > mejor.libre + .1 && mejor.libre < L + 1) mejor = { a, b, D, d0, libre }; s += D; }
+  if (!mejor || mejor.D < 1) return null; const { a, b, D, d0, libre } = mejor, d = b.clone().sub(a).normalize(), c = a.clone().addScaledVector(d, libre > L ? d0 + L / 2 : Math.min(D, d0 + Math.max(0, libre) / 2));
+  if (Math.abs(d.x) > .3 ? d.x < 0 : d.y < 0) d.negate(); const Z = new THREE.Vector3(0, 0, 1).addScaledVector(d, -d.z); if (Z.lengthSq() < .02) Z.set(0, -1, 0).addScaledVector(d, d.y); Z.normalize(); const X = d.clone().cross(Z);
+  const g = new THREE.CylinderGeometry(r, r, L, 18, 1); g.rotateY(Math.PI); const piel = pielMarca(t, +L.toFixed(1), +r.toFixed(2)), tapa = mat('#fdfdf8', { roughness: .6 }), m = new THREE.Mesh(g, [piel, tapa, tapa]); m.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, d, Z)); m.position.copy(c); m.userData.wire = w.id; return m;
 }
 function tubo(pts, r, n, tiras) { // tubo liviano con marcos paralelos; con «tiras» solo dibuja algunas caras (franja del verde-amarillo)
   const pos = [], nor = [], idx = [], T = pts.map((p, i) => pts[Math.min(i + 1, pts.length - 1)].clone().sub(pts[Math.max(0, i - 1)]).normalize()); let N = new THREE.Vector3(0, 0, 1); if (Math.abs(N.dot(T[0])) > .9) N.set(1, 0, 0); N.addScaledVector(T[0], -N.dot(T[0])).normalize();

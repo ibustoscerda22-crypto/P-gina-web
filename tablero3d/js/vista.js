@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { modelo, riel, canaleta, gabinete, puerta, conductor, terminal, mat } from './modelos.js';
+import { modelo, riel, canaleta, gabinete, puerta, conductor, terminal, marca, mat } from './modelos.js';
 import { itemPos, termPos, unK, K, FIELDY } from './electrico.js';
 import { FER, OD } from './catalogo.js';
 
@@ -36,6 +36,7 @@ export class Vista {
     if (o.cables) for (const wr of P.wires) {
       const rt = R.rutas.get(wr.id), ia = A.byId.get(unK(wr.a)[0]), ib = A.byId.get(unK(wr.b)[0]); if (!rt || !ia || !ib) continue; if (oculto(cat.get(ia.ref)) || oculto(cat.get(ib.ref))) continue;
       const od = OD[wr.mm] || 3; G.add(conductor(wr, rt, od, wr.color, sel.t === 'wire' && sel.id === wr.id)); const f = FER[wr.mm] || ['', '#999', 8], n = rt.pts.length;
+      if (o.marcas) { const t = A.netOf(wr.a)?.label; if (t) for (const q of [rt.pts, [...rt.pts].reverse()]) { const m = marca(wr, t, q, od); if (m) G.add(m); } }
       if (wr.fa !== 'nada') G.add(terminal(wr.fa, f[1], f[2], od, rt.pts[0], rt.pts[1])); if (wr.fb !== 'nada') G.add(terminal(wr.fb, f[1], f[2], od, rt.pts[n - 1], rt.pts[n - 2]));
     }
     const caja = sel.t === 'item' ? this.items.get(sel.id) : sel.t === 'rail' || sel.t === 'duct' ? G.children.find(g => g.userData[sel.t] === sel.id) : null;

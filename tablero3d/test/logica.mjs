@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { BASE } from '../js/catalogo.js';
-import { analizar, rutear, revisar, K, encajar } from '../js/electrico.js';
+import { analizar, rutear, revisar, K, encajar, marcar, marcasSerie } from '../js/electrico.js';
 import { ejemplo, vacio } from '../js/ejemplo.js';
-import { materiales, listaCables, punteras, clasificar, leerBOM } from '../js/bom.js';
+import { materiales, listaCables, punteras, clasificar, leerBOM, listaMarcas } from '../js/bom.js';
 const cat = new Map(BASE.map(c => [c.id, c]));
 assert.equal(cat.size, BASE.length, 'ids repetidos');
 for (const c of BASE) { const t = [...c.top, ...c.bot]; assert.equal(new Set(t).size, t.length, c.id + ' bornes repetidos'); for (const k of [...(c.links || []).flat(), ...(c.bridge || []).flat(), ...Object.keys(c.sup || {}), ...Object.keys(c.emit || {}), ...(c.pe || []), ...(c.coil || [])]) assert(t.includes(k), `${c.id}: ${k}`); }
@@ -32,5 +32,15 @@ console.log('materiales', M.length, 'cables', L.length, 'lleno', [...R.lleno.val
   const ids = [...q.matchAll(/<terminal id="(\d+)"/g)].map(m => m[1]), S = new Set(ids); assert.equal(S.size, ids.length); const con = [...q.matchAll(/<conductor terminal1="(\w+)" terminal2="(\w+)"/g)]; for (const c of con) assert(S.has(c[1]) && S.has(c[2]), 'conductor sin terminal');
   const link = [...q.matchAll(/<link_uuid uuid="([^"]+)"/g)].map(m => m[1]), uu = new Set([...q.matchAll(/<element type[^>]*uuid="([^"]+)"/g)].map(m => m[1])); for (const l of link) assert(uu.has(l), 'flecha sin pareja');
   assert.equal(con.length - link.length / 2, P.wires.length); const defs = new Set([...q.matchAll(/<element name="([^"]+)"/g)].map(m => m[1])); for (const m of q.matchAll(/import\/tablero\/([^"]+)"/g)) assert(defs.has(m[1]), m[1]);
+}
+// marcas: iguales en todo lo que sale de un PTFIX, distintas antes y después de un equipo
+{
+  const P = ejemplo(cat), id = t => P.items.find(i => i.tag === t).id, w = (a, t) => P.wires.find(w => w.a === K(id(a), t) || w.b === K(id(a), t)), L = x => analizar(P, cat).netOf(x.a).label;
+  const sal = P.wires.filter(w => w.a.startsWith(id('PTFX-001') + '|')); assert.equal(sal.length, 6); assert.equal(marcar(P, analizar(P, cat), sal[0], 'V24-1'), 7);
+  assert.deepEqual([...new Set(sal.map(L))], ['V24-1']); assert.equal(L(w('PS-01', '+')), 'V24-1'); assert.notEqual(L(w('F-01', '2')), 'V24-1');
+  assert.notEqual(L(w('TM-01', '1')), L(w('TM-01', '2'))); const A = analizar(P, cat), R = rutear(P, cat); assert(P.wires.every(w => A.netOf(w.a).label)); assert.equal(listaMarcas(P, A).reduce((s, m) => s + m.cant, 0), P.wires.length * 2); assert(!revisar(P, cat, A, R).some(v => /La marca/.test(v.msg)));
+  marcar(P, A, w('TM-01', '2'), 'V24-1'); assert(revisar(P, cat, analizar(P, cat), R).some(v => /La marca V24-1 se repite/.test(v.msg)));
+  marcar(P, analizar(P, cat), sal[0], ''); assert(sal.every(w => !w.num));
+  assert.deepEqual(marcasSerie('R-009', 3), ['R-009', 'R-010', 'R-011']); assert.deepEqual(marcasSerie('R1, S1, T1', 3), ['R1', 'S1', 'T1']); assert.deepEqual(marcasSerie('', 2), ['', '']);
 }
 console.log('OK');

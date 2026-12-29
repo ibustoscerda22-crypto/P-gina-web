@@ -3,6 +3,7 @@
 Página para armar tableros eléctricos en 3D y obtener el plano a partir del montaje. No necesita compilación.
 
 - **Tablero:** componentes sobre riel DIN, placa, puerta y terreno; canaletas; cableado borne a borne con sección, color y puntera.
+- **Marcas:** cada conductor lleva su marca en los dos extremos. Es la misma en todos los cables unidos por un borne o un PTFIX y cambia al pasar por un equipo. Se escribe al cablear o después.
 - **Plano:** folios A3 en PDF y DXF, y proyecto editable de **QElectroTech** (`.qet` dentro de un `.zip`).
 - **Listas:** materiales, conductores y punteras en Excel o CSV. Lee BOM en Excel, CSV o desde Google Drive.
 - **Revisión:** cortocircuitos entre potenciales, secciones, tierras, alimentaciones, choques y llenado de canaletas.
@@ -18,7 +19,7 @@ Los resultados son un apoyo de diseño: debe revisarlos un profesional competent
 | `modelos/` | mallas de fabricantes y `index.json` con la lista de ids | bajar el STEP del fabricante y convertirlo con `node tools/empacar.cjs entrada.stp modelos/<id>.json` |
 | `privado/rotulo.xml` | plantilla de rótulo (`titleblocktemplate` de QElectroTech) | exportarla desde QElectroTech; sin ella se usa un rótulo simple |
 
-Los modelos de Schneider Electric usados son MCADFD0001098 a 1101 (iC60N 1P a 4P), MCADFD0001851 y 1852 (iID), MCADID0001239 (XPSUAF), MCADPP0003371 (TeSys D), GV2ME16AE20 (guardamotor), MCADPP0003438 (DF101), MCADID0000940 y 946 (ATV320), MCADUE0002275 (ventilador), XB5AW31B5 (pulsador) y MCADID0002173 (piloto). La parada de emergencia viene de la biblioteca de piezas de FreeCAD (CC-BY 3.0). Lo que no tiene malla se dibuja con sus medidas en `js/modelos.js`. Las marcas y textos del frente se dibujan en `js/frentes.js`; las opciones de giro y color del conversor están al inicio de `tools/empacar.cjs`.
+Los modelos de Schneider Electric usados son MCADFD0001098 a 1101 (iC60N 1P a 4P), MCADFD0001851 y 1852 (iID), MCADID0001239 (XPSUAF), MCADPP0003371 (TeSys D), GV2ME16AE20 (guardamotor), MCADPP0003438 (DF101), MCADID0000940 y 946 (ATV320), MCADUE0002275 (ventilador), XB5AW31B5 (pulsador) y MCADID0002173 (piloto). La parada de emergencia viene de la biblioteca de piezas de FreeCAD (CC-BY 3.0). El Compact INS40-80 se dibuja con las cotas del catálogo LVPED213024 porque su STEP no está en la descarga pública. Lo que no tiene malla se dibuja con sus medidas en `js/modelos.js`. Las marcas y textos del frente se dibujan en `js/frentes.js`; las opciones de giro y color del conversor están al inicio de `tools/empacar.cjs`.
 
 ## Uso y pruebas
 

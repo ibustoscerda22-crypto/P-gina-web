@@ -26,9 +26,9 @@ for (const p of [2, 4]) add({
   opts: { In: [25, 40, 63, 80], sens: ['30 mA', '300 mA'] }, def: { In: p === 2 ? 25 : 40, sens: p === 2 ? '30 mA' : '300 mA' }
 });
 for (const p of [3, 4]) add({
-  id: `sec${p}`, cat: 'Protección', kind: 'sec', sym: 'polos', pol: 'sec', prefix: 'SP', name: `Seccionador ${p}P con LOTO`, desc: `Seccionador principal ${POL[p]} bloqueable`,
-  brand: 'Schneider Compact INS', w: 90, h: 81, d: 62.5, poles: p, power: true, top: odd(p), bot: seq(p, i => String(2 * i + 2)), links: pares(p),
-  opts: { In: [25, 32, 40, 63, 80, 100, 125] }, def: { In: 40 }
+  id: `sec${p}`, cat: 'Protección', kind: 'sec', sym: 'polos', pol: 'sec', prefix: 'SP', name: `Seccionador INS ${p}P`, desc: `Interruptor seccionador rotativo ${POL[p]} bloqueable con candado`,
+  brand: 'Schneider Compact INS', w: 90, h: 85, d: 79, conf: true, poles: p, power: true, top: odd(p), bot: seq(p, i => String(2 * i + 2)), links: pares(p),
+  opts: { In: [40, 63, 80], color: ['rojo', 'negro'] }, def: { In: 40, color: 'rojo' }
 });
 add({ id: 'gmot', cat: 'Protección', kind: 'gmot', sym: 'polos', pol: 'mcb', prefix: 'GM', name: 'Guardamotor 3P', desc: 'Guardamotor magnetotérmico regulable', brand: 'Schneider TeSys GV2', w: 45, h: 89, d: 78, conf: true, poles: 3, prot: true, power: true, top: ['1', '3', '5'], bot: ['2', '4', '6'], links: pares(3), opts: { In: [1, 1.6, 2.5, 4, 6.3, 10, 14, 18, 25, 32] }, def: { In: 4 } });
 add({ id: 'spd4', cat: 'Protección', kind: 'spd', sym: 'caja', prefix: 'DPS', name: 'Descargador de sobretensión 4P', desc: 'DPS tipo 2, 40 kA', brand: 'Schneider Acti9', code: 'A9L40601', w: 72, h: 90, d: 66, top: ['L1', 'L2', 'L3', 'N'], bot: ['PE'], pe: ['PE'] });
@@ -123,7 +123,7 @@ export const POTNOM = { L1: 'Fase R', L2: 'Fase S', L3: 'Fase T', N: 'Neutro', P
 export function codigo(c, o = {}) {
   if (c.kind === 'mcb' && c.brand === 'Schneider iC60N' && o.curva === 'C') return `A9F79${c.poles}${String(o.In).padStart(2, '0')}`;
   if (c.id === 'gmot') return { 1: 'GV2ME05', 1.6: 'GV2ME06', 2.5: 'GV2ME07', 4: 'GV2ME08', 6.3: 'GV2ME10', 10: 'GV2ME14', 14: 'GV2ME16', 18: 'GV2ME20', 25: 'GV2ME22', 32: 'GV2ME32' }[o.In] || '';
-  if (c.kind === 'sec' && c.brand) { const b = { 40: 28900, 63: 28902, 80: 28904 }[o.In]; return b ? String(b + c.poles - 3) : ''; }
+  if (c.kind === 'sec' && c.brand) { const b = { 40: 28900, 63: 28902, 80: 28904 }[o.In]; return b ? String(b + c.poles - 3 + (o.color === 'negro' ? 0 : 16)) : ''; }
   if (c.id === 'pil') return { blanco: 'XB5AVB1', verde: 'XB5AVB3', rojo: 'XB5AVB4', amarillo: 'XB5AVB5', azul: 'XB5AVB6' }[o.color] || '';
   if (c.id === 'pul') return { blanco: 'XB5AA11', verde: 'XB5AA31', azul: 'XB5AA61' }[o.color] || '';
   return c.code || '';
