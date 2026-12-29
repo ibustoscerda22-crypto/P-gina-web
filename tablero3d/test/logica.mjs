@@ -1,0 +1,36 @@
+import assert from 'node:assert/strict';
+import { BASE } from '../js/catalogo.js';
+import { analizar, rutear, revisar, K, encajar } from '../js/electrico.js';
+import { ejemplo, vacio } from '../js/ejemplo.js';
+import { materiales, listaCables, punteras, clasificar, leerBOM } from '../js/bom.js';
+const cat = new Map(BASE.map(c => [c.id, c]));
+assert.equal(cat.size, BASE.length, 'ids repetidos');
+for (const c of BASE) { const t = [...c.top, ...c.bot]; assert.equal(new Set(t).size, t.length, c.id + ' bornes repetidos'); for (const k of [...(c.links || []).flat(), ...(c.bridge || []).flat(), ...Object.keys(c.sup || {}), ...Object.keys(c.emit || {}), ...(c.pe || []), ...(c.coil || [])]) assert(t.includes(k), `${c.id}: ${k}`); }
+const P = ejemplo(cat); for (const i of P.items) assert(Number.isFinite(i.x), i.tag + ' sin lugar');
+const A = analizar(P, cat), R = rutear(P, cat), V = revisar(P, cat, A, R);
+const lab = (tag, t) => A.netOf(K(P.items.find(i => i.tag === tag).id, t)).label;
+console.log(lab('SP-01', '1'), lab('SP-01', '2'), lab('TM-01', '2'), lab('PS-01', '+'), lab('F-01', '2'), lab('PS-01', '-'), lab('SK-01', 'A1'), lab('PLC-01', 'DI0'));
+assert.equal(lab('SP-01', '1'), 'R-000'); assert.equal(lab('SP-01', '2'), 'R-001'); assert.equal(lab('PS-01', '-'), 'F-100'); assert.equal(lab('PS-01', '+'), 'F-101'); assert.equal(A.conf.length, 0);
+console.log('revisión:', V.length); V.forEach(v => console.log(' ', v.sev, v.msg));
+assert.equal(R.rutas.size, P.wires.length); assert(![...R.rutas.values()].some(r => r.pts.flat().some(v => !Number.isFinite(v))));
+// un corto entre fases debe detectarse
+const Q = structuredClone(P), id = t => Q.items.find(i => i.tag === t).id; Q.wires.push({ id: 'zz', a: K(id('TM-01'), '2'), b: K(id('TM-01'), '4'), mm: 4, color: 'azul' });
+assert(revisar(Q, cat, analizar(Q, cat), rutear(Q, cat)).some(v => v.sev === 2 && /Cortocircuito/.test(v.msg)));
+// conductor delgado tras un automático de 20 A
+const Z = structuredClone(P); Z.wires.find(w => w.b.endsWith('|L1') && w.mm === 4).mm = 1.5; assert(revisar(Z, cat, analizar(Z, cat), rutear(Z, cat)).some(v => /admite 13,5 A/.test(v.msg)));
+// sin espacio en el riel
+const S = vacio(); S.rails[0].len = 60; S.items.push({ id: 'a', ref: 'mcb3', rail: S.rails[0].id, x: S.rails[0].x + 27, tag: 'a' }); assert.equal(encajar(S, cat, S.rails[0], 18, 100), null);
+const c = (t, ref, In) => { const r = clasificar(t); assert.equal(r.ref, ref, t); if (In) assert.equal(r.o.In, In, t); };
+c('Automático 3P 32A A9F79332', 'mcb3', 32); c('Disyuntor bipolar 2xC10A', 'mcb2', 10); c('Diferencial 4x40A 300mA', 'rcd4', 40); c('RELÉ DE SEGURIDAD PSR-MC40-3NO', 'psr'); c('Cable Ölflex 4G2.5', null); c('Borne portafusible 2202-1611/1000-541', 'fusb');
+const b = leerBOM([{ name: 'x', rows: [['Proyecto'], [], ['QTY', 'Descripción', 'Modelo', 'Código fabricante', 'Fabricante'], ['2', 'Fuente 24V', 'TRIO', '2903149', 'Phoenix'], ['', '', '', '', '']] }]); assert.deepEqual([b.length, b[0].ref, b[0].cant, b[0].cod], [1, 'ps10', 2, '2903149']);
+const M = materiales(P, cat, A, R), L = listaCables(P, cat, A, R); assert.equal(L.length, P.wires.length); assert(punteras(P).every(f => f.cant > 0));
+console.log('materiales', M.length, 'cables', L.length, 'lleno', [...R.lleno.values()].map(v => v.toFixed(0)).join(' ')); // proyecto QElectroTech: terminales únicos, conductores válidos, flechas en pareja y todos los cables presentes
+{
+  const { aQET } = await import('../js/qet.js'), { plano } = await import('../js/plano.js'), { leerRotulo } = await import('../js/rotulo.js');
+  const P = ejemplo(cat), A = analizar(P, cat), R = rutear(P, cat), mini = '<titleblocktemplate name="T"><logos/><grid rows="10;10;" cols="100px;50px;"><field row="0" col="0" displaylabel="true" align="left"><value><translation lang="en">%{cliente}</translation></value><label><translation lang="es">Cliente</translation></label></field></grid></titleblocktemplate>';
+  const T = leerRotulo(mini); assert.equal(T.celdas[0].etiqueta, 'Cliente'); const h = plano(P, cat, A, R, '01-01-2026', T), q = aQET(P, h, A, { rotulo: mini, fecha: '01-01-2026' });
+  const ids = [...q.matchAll(/<terminal id="(\d+)"/g)].map(m => m[1]), S = new Set(ids); assert.equal(S.size, ids.length); const con = [...q.matchAll(/<conductor terminal1="(\w+)" terminal2="(\w+)"/g)]; for (const c of con) assert(S.has(c[1]) && S.has(c[2]), 'conductor sin terminal');
+  const link = [...q.matchAll(/<link_uuid uuid="([^"]+)"/g)].map(m => m[1]), uu = new Set([...q.matchAll(/<element type[^>]*uuid="([^"]+)"/g)].map(m => m[1])); for (const l of link) assert(uu.has(l), 'flecha sin pareja');
+  assert.equal(con.length - link.length / 2, P.wires.length); const defs = new Set([...q.matchAll(/<element name="([^"]+)"/g)].map(m => m[1])); for (const m of q.matchAll(/import\/tablero\/([^"]+)"/g)) assert(defs.has(m[1]), m[1]);
+}
+console.log('OK');

@@ -1,0 +1,4 @@
+# mallas de fabricantes, rótulo de la empresa y librerías pesadas: no van al repositorio (ver README)
+modelos/
+privado/
+vendor/

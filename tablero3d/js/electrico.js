@@ -1,0 +1,229 @@
+// Motor eléctrico: geometría de bornes, redes, numeración, ruteo por canaletas y revisión. Sin DOM: se prueba en Node.
+import { AMP, FTEMP, MM, OD, POTCOL, POTNOM, rating } from './catalogo.js';
+
+export const RAILH = 7.5, FIELDY = -170;
+
+/* ---------- geometría ---------- */
+// Coordenadas de placa: x a la derecha, y hacia arriba, origen en la esquina inferior izquierda; z sale de la placa.
+export function itemPos(P, it, c) {
+  if (c.mount === 'din') { const r = P.rails.find(r => r.id === it.rail); return { x: it.x, y: r ? r.y : it.y || 0, z: RAILH }; }
+  if (c.mount === 'field') return { x: it.x, y: FIELDY, z: 0 };
+  return { x: it.x, y: it.y, z: c.mount === 'door' ? P.enc.d - 2 : 0 }; // la puerta queda delante de la placa
+}
+const memoT = new Map();
+export function localTerms(c) {
+  const key = c.id + '|' + c.w + '|' + c.h + '|' + c.d + '|' + c.top + '|' + c.bot;
+  if (memoT.has(key)) return memoT.get(key);
+  const out = [];
+  const fila = (ls, s) => {
+    const n = ls.length; if (!n) return;
+    const filas = c.dosfilas ? n : n > 10 && c.w / n < 5 ? 2 : 1; // muchos bornes: se escalonan
+    ls.forEach((id, i) => {
+      let x, y = s * (c.h / 2 - Math.min(9, c.h * .16)), z = Math.min(c.d * .62, c.d - 6);
+      if (c.dosfilas) { x = 0; z = c.d * (.35 + .5 * i / Math.max(1, n - 1)); y = s * (c.h / 2 - 4); }
+      else {
+        const m = Math.ceil(n / filas), f = Math.floor(i / m), k = i % m, q = filas > 1 && f === filas - 1 ? n - m * f : m;
+        x = -c.w / 2 + c.w * (k + .5) / q; if (f) { y -= s * 9; z += 4; }
+      }
+      out.push({ id, x, y, z, s });
+    });
+  };
+  if (c.src) { fila(c.top, -1); fila(c.bot, 1); } // la acometida entra por abajo y sale hacia arriba
+  else { fila(c.top, 1); fila(c.bot, -1); }
+  memoT.set(key, out); return out;
+}
+export function termPos(P, it, c, tid) {
+  const t = localTerms(c).find(t => t.id === tid); if (!t) return null;
+  const p = itemPos(P, it, c); return { x: p.x + t.x, y: p.y + t.y, z: c.mount === 'door' ? P.enc.d - 64 : p.z + t.z, s: c.mount === 'field' ? 1 : t.s };
+}
+export const K = (i, t) => i + '|' + t;
+export const unK = k => { const j = k.indexOf('|'); return [k.slice(0, j), k.slice(j + 1)]; };
+export const nomItem = it => it.pos ? `${it.tag}:${it.pos}` : it.tag;
+
+/* ---------- redes ---------- */
+export function analizar(P, cat) {
+  const par = new Map(), find = k => { let r = k; while (par.get(r) !== r) r = par.get(r); while (par.get(k) !== r) { const n = par.get(k); par.set(k, r); k = n; } return r; };
+  const uni = (a, b) => { if (!par.has(a) || !par.has(b)) return; a = find(a); b = find(b); if (a !== b) par.set(b, a); };
+  const byId = new Map(P.items.map(i => [i.id, i])), C = it => cat.get(it.ref);
+  const items = P.items.filter(C);
+  for (const it of items) for (const t of [...C(it).top, ...C(it).bot]) par.set(K(it.id, t), K(it.id, t));
+  for (const it of items) for (const g of C(it).bridge || []) for (let i = 1; i < g.length; i++) uni(K(it.id, g[0]), K(it.id, g[i]));
+  for (const it of items) if (it.pte && byId.get(it.pte)) uni(K(it.id, 'a'), K(it.pte, 'a'));
+  for (const w of P.wires) uni(w.a, w.b);
+  const nets = new Map(), netOf = k => par.has(k) ? nets.get(find(k)) : null;
+  for (const k of par.keys()) { const r = find(k); if (!nets.has(r)) nets.set(r, { id: r, keys: [], wires: [], pot: null, label: '', prot: null, from: null, items: new Set() }); const n = nets.get(r); n.keys.push(k); n.items.add(unK(k)[0]); }
+  for (const w of P.wires) { const n = netOf(w.a); if (n) n.wires.push(w); }
+  const conf = [];
+  const poner = (n, pot, de, prot) => {
+    if (!n) return false;
+    if (n.pot) { if (n.pot !== pot && n.pot !== 'S' && pot !== 'S') conf.push({ net: n, a: n.pot, b: pot, de }); return false; }
+    n.pot = pot; n.from = de; n.prot = prot; return true;
+  };
+  /* propagación desde las acometidas; cada equipo de paso abre una etapa de numeración */
+  let etapa = 0, nps = 0, ns = 0; const orden = [], cola = [], visto = new Set(), emitio = new Set();
+  const LET = { L1: 'R', L2: 'S', L3: 'T', N: 'N' };
+  const etiquetar = (n, k, ps) => {
+    if (n.pot === 'PE') n.label = 'TP000';
+    else if (LET[n.pot]) n.label = `${LET[n.pot]}-${String(k).padStart(3, '0')}`;
+    else if (ps && n.pot === '0V') n.label = `F-${ps.n}00`;
+    else if (ps && n.pot === '+24') n.label = `F-${ps.n}${String(++ps.k).padStart(2, '0')}`;
+    else if (n.pot === 'ASi+' || n.pot === 'ASi-') n.label = n.pot === 'ASi+' ? 'A-001' : 'A-002';
+    else { ns++; n.label = `A-${String(100 + ns)}`; }
+    n.ps = ps;
+  };
+  const encolar = (ns_, de) => { const s = new Set(); for (const n of ns_) for (const id of n.items) if (id !== de) s.add(id); for (const it of items) if (s.has(it.id)) cola.push(it.id); };
+  const emitir = it => {
+    const c = C(it); if (emitio.has(it.id)) return; emitio.add(it.id);
+    const nn = [], ps = c.src ? null : { n: ++nps, k: 0 }, k = etapa++;
+    if (!c.src) etapa--;
+    for (const [t, pot] of Object.entries(c.emit)) { const n = netOf(K(it.id, t)); if (poner(n, pot, it.id, null)) { etiquetar(n, k, ps); if (pot !== 'PE') nn.push(n); } }
+    encolar(nn, it.id);
+  };
+  const correr = () => {
+    while (cola.length) {
+      const id = cola.shift(), it = byId.get(id), c = C(it); if (!visto.has(id)) { visto.add(id); orden.push(id); }
+      const nn = []; let k = null;
+      for (const [a, b] of c.links || []) {
+        const A = netOf(K(id, a)), B = netOf(K(id, b)); let o, d;
+        if (A.pot && !B.pot) [o, d] = [A, B]; else if (B.pot && !A.pot) [o, d] = [B, A];
+        else { if (A !== B && A.pot && B.pot && c.power && A.pot !== 'S' && B.pot !== 'S' && A.pot !== B.pot && (c.kind !== 'cont' || A.from === id || B.from === id)) /* un inversor de giro cruza fases a propósito */ conf.push({ net: B, a: A.pot, b: B.pot, de: id }); continue; }
+        if (d.wires.length === 0 && d.keys.length === 1) { d.pot = o.pot; d.from = id; d.prot = c.prot ? +it.o?.In : o.prot; d.mudo = true; d.label = ''; continue; }
+        const dc = o.pot === '+24' || o.pot === '0V', paso = c.prot || (c.power && c.kind !== 'cont');
+        poner(d, dc && !paso ? 'S' : o.pot, id, c.prot ? +it.o?.In : o.prot);
+        if (!dc && k === null && LET[d.pot]) k = etapa++;
+        etiquetar(d, k ?? 0, dc && paso ? o.ps : null); nn.push(d);
+      }
+      if (c.emit && !c.src && !emitio.has(id) && Object.keys(c.sup || {}).some(t => netOf(K(id, t))?.pot)) emitir(it);
+      for (const t of c.load || []) { const n = netOf(K(id, t)); if (n && !n.pot && n.wires.length) { poner(n, 'S', id, null); n.label = `${t}-${String(P.items.filter(x => C(x)?.load && P.items.indexOf(x) <= P.items.indexOf(it)).length).padStart(3, '0')}`; nn.push(n); } }
+      if (nn.length) encolar(nn, id);
+    }
+  };
+  for (const it of items) if (C(it).src) { visto.add(it.id); orden.push(it.id); emitir(it); correr(); }
+  for (const it of items) if (C(it).emit && !emitio.has(it.id)) { if (!visto.has(it.id)) { visto.add(it.id); orden.push(it.id); } emitir(it); correr(); }
+  /* señales que quedaron sin alimentación directa */
+  for (const it of items) for (const t of [...C(it).top, ...C(it).bot]) { const n = netOf(K(it.id, t)); if (n && !n.pot && n.wires.length) { n.pot = 'S'; n.from = it.id; if ((C(it).pe || []).includes(t) || C(it).col === 'pe') { n.pot = 'PE'; n.label = 'TP000'; } else etiquetar(n, 0, null); encolar([n], null); correr(); } }
+  for (const w of P.wires) if (w.num) { const n = netOf(w.a); if (n) n.label = w.num; }
+  for (const it of items) if (!visto.has(it.id)) orden.push(it.id);
+  return { nets: [...nets.values()], netOf, orden, conf, byId, C, items, energ: visto };
+}
+
+/* ---------- ruteo por canaletas ---------- */
+export function rutear(P, cat) {
+  const H = P.ducts.filter(d => d.o === 'h'), V = P.ducts.filter(d => d.o === 'v');
+  const nodes = [], onD = new Map(P.ducts.map(d => [d.id, []]));
+  for (const h of H) for (const v of V) {
+    const x = v.x + v.w / 2, y = h.y + h.w / 2;
+    if (x >= h.x - v.w && x <= h.x + h.len + v.w && y >= v.y - h.w && y <= v.y + v.len + h.w) { const n = { i: nodes.length, x, y, h: h.id, v: v.id }; nodes.push(n); onD.get(h.id).push(n); onD.get(v.id).push(n); }
+  }
+  const eje = d => d.o === 'h' ? { y: d.y + d.w / 2 } : { x: d.x + d.w / 2 };
+  const entrada = p => {
+    const c = [];
+    for (const h of H) if (p.x >= h.x - 25 && p.x <= h.x + h.len + 25) { const y = eje(h).y, dy = (y - p.y) * p.s; c.push({ d: h, x: Math.min(Math.max(p.x, h.x + 4), h.x + h.len - 4), y, cost: dy > 0 ? dy : 260 - dy * 1.5 }); }
+    for (const v of V) if (p.y >= v.y && p.y <= v.y + v.len) { const x = eje(v).x; c.push({ d: v, x, y: p.y, cost: 120 + Math.abs(x - p.x) * 1.6 }); }
+    return c.sort((a, b) => a.cost - b.cost)[0];
+  };
+  const byId = new Map(P.items.map(i => [i.id, i]));
+  const out = new Map(), uso = new Map(P.ducts.map(d => [d.id, 0]));
+  P.wires.forEach((w, wi) => {
+    const [ia, ta] = unK(w.a), [ib, tb] = unK(w.b), A = byId.get(ia), B = byId.get(ib); if (!A || !B) return;
+    const ca = cat.get(A.ref), cb = cat.get(B.ref), p = ca && termPos(P, A, ca, ta), q = cb && termPos(P, B, cb, tb); if (!p || !q) return;
+    const f1 = (wi * .618034) % 1, f2 = (wi * .381966 + .17) % 1;
+    const E = entrada(p), F = entrada(q); let mid = [], usados = [];
+    if (E && F) {
+      if (E.d === F.d) { mid = [[E.x, E.y, E.d], [F.x, F.y, F.d]]; usados = [E.d]; }
+      else {
+        const dist = nodes.map(() => Infinity), prev = [], done = new Set();
+        for (const n of onD.get(E.d.id)) dist[n.i] = Math.abs(n.x - E.x) + Math.abs(n.y - E.y);
+        for (; ;) { let u = -1; nodes.forEach((n, i) => { if (!done.has(i) && dist[i] < (u < 0 ? Infinity : dist[u])) u = i; }); if (u < 0) break; done.add(u); const n = nodes[u]; for (const d of [n.h, n.v]) for (const m of onD.get(d)) { const g = dist[u] + Math.abs(n.x - m.x) + Math.abs(n.y - m.y); if (g < dist[m.i] - 1e-6) { dist[m.i] = g; prev[m.i] = u; } } }
+        let best = -1, bd = Infinity; for (const n of onD.get(F.d.id)) { const g = dist[n.i] + Math.abs(n.x - F.x) + Math.abs(n.y - F.y); if (g < bd) { bd = g; best = n.i; } }
+        if (best >= 0) { const pts = []; for (let u = best; u !== undefined; u = prev[u]) pts.unshift(nodes[u]); mid = [[E.x, E.y, E.d], ...pts.map(n => [n.x, n.y, null, n]), [F.x, F.y, F.d]]; const s = new Set([E.d, F.d]); for (let i = 1; i < pts.length; i++) { const a = pts[i - 1], b = pts[i], d = a.h === b.h ? a.h : a.v === b.v ? a.v : null; if (d) s.add(P.ducts.find(x => x.id === d)); } usados = [...s]; }
+      }
+    }
+    const pts = [[p.x, p.y, p.z]]; const sal = 9;
+    const lz = d => 7 + f2 * Math.max(4, (d?.h || 60) - 18), off = d => (f1 - .5) * Math.max(0, (d?.w || 40) - 10);
+    pts.push([p.x, p.y + p.s * sal, p.z + 2]);
+    if (mid.length) {
+      const z = lz(usados[0]), o = off(usados[0]);
+      const m = mid.map(([x, y, d, n]) => n ? [x + o, y + o] : d.o === 'h' ? [x, y + o] : [x + o, y]);
+      const cruza = (P0, X, Y, d) => d.o === 'h' ? [X, P0[1] < Y ? d.y - 4 : d.y + d.w + 4] : [P0[0] < X ? d.x - 4 : d.x + d.w + 4, Y];
+      const e = cruza(pts[1], ...m[0], mid[0][2]), last = m.length - 1, qv = [q.x, q.y + q.s * sal], g = cruza(qv, ...m[last], mid[last][2]);
+      pts.push([e[0], e[1], Math.max(z, p.z * .75)]); m.forEach(([x, y]) => pts.push([x, y, z])); pts.push([g[0], g[1], Math.max(z, q.z * .75)]);
+    } else if (Math.abs(p.x - q.x) + Math.abs(p.y - q.y) > 30) pts.push([p.x, (p.y + p.s * 25 + q.y + q.s * 25) / 2, Math.max(p.z, q.z)], [q.x, (p.y + p.s * 25 + q.y + q.s * 25) / 2, Math.max(p.z, q.z)]);
+    pts.push([q.x, q.y + q.s * sal, q.z + 2], [q.x, q.y, q.z]);
+    const pp = pts.filter((a, i) => !i || Math.hypot(a[0] - pts[i - 1][0], a[1] - pts[i - 1][1], a[2] - pts[i - 1][2]) > .5);
+    let L = 0; for (let i = 1; i < pp.length; i++) L += Math.hypot(pp[i][0] - pp[i - 1][0], pp[i][1] - pp[i - 1][1], pp[i][2] - pp[i - 1][2]);
+    const campo = ca.mount === 'field' ? A : cb.mount === 'field' ? B : null;
+    if (campo) L += (campo.dist ?? 5) * 1000;
+    L += w.extra ?? 40;
+    for (const d of usados) uso.set(d.id, uso.get(d.id) + Math.PI * OD[w.mm] ** 2 / 4);
+    out.set(w.id, { pts: pp, largo: Math.ceil(L / 10) * 10, sinCanal: !mid.length && !campo });
+  });
+  const lleno = new Map(P.ducts.map(d => [d.id, uso.get(d.id) / ((d.w - 4) * (d.h - 4)) * 100]));
+  return { rutas: out, lleno };
+}
+
+/* ---------- colocación en riel ---------- */
+export function huecos(P, cat, rail, sin) {
+  const oc = P.items.filter(i => i.rail === rail.id && i.id !== sin && cat.get(i.ref)).map(i => { const w = cat.get(i.ref).w; return [i.x - w / 2, i.x + w / 2]; }).sort((a, b) => a[0] - b[0]);
+  const g = []; let x = rail.x; for (const [a, b] of oc) { if (a > x + .01) g.push([x, a]); x = Math.max(x, b); } if (x < rail.x + rail.len) g.push([x, rail.x + rail.len]); return g;
+}
+export function encajar(P, cat, rail, w, x, sin) {
+  let best = null; for (const [a, b] of huecos(P, cat, rail, sin)) if (b - a >= w - .01) {
+    let c = Math.min(Math.max(x, a + w / 2), b - w / 2);
+    if (c - w / 2 - a < 6) c = a + w / 2; else if (b - c - w / 2 < 6 && b < rail.x + rail.len - .5) c = b - w / 2;
+    if (!best || Math.abs(c - x) < Math.abs(best - x)) best = c;
+  } return best;
+}
+export function nuevoTag(P, cat, c) {
+  if (!c.prefix) return ''; const s = new Set(P.items.map(i => i.tag)); const f = n => ['PLC', 'HMI'].includes(c.prefix) ? `${c.prefix}-${String(n).padStart(2, '0')}` : ['X', 'PTFX'].includes(c.prefix) ? `${c.prefix}-${String(n).padStart(3, '0')}` : `${c.prefix}-${String(n).padStart(2, '0')}`;
+  let n = 1; while (s.has(f(n))) n++; return f(n);
+}
+/* distribución automática: canaletas perimetrales y un riel entre cada par de canaletas horizontales */
+export function estructura(W, H, prof, altos) {
+  const cw = W >= 600 ? 40 : 25, ch = prof >= 250 ? 80 : 60, m = 10, rails = [], ducts = []; let n = 0; const id = p => p + (++n);
+  const alt = altos || (() => { const libre = H - 2 * m - cw, k = Math.max(1, Math.round(libre / 215)); return Array(k).fill((libre - k * cw) / k); })();
+  ducts.push({ id: id('c'), o: 'v', x: m, y: m, len: H - 2 * m, w: cw, h: ch }, { id: id('c'), o: 'v', x: W - m - cw, y: m, len: H - 2 * m, w: cw, h: ch });
+  let y = H - m - cw; ducts.push({ id: id('c'), o: 'h', x: m + cw, y, len: W - 2 * (m + cw), w: cw, h: ch });
+  for (const a of alt) { rails.push({ id: id('r'), x: m + cw + 8, y: y - a / 2, len: W - 2 * (m + cw + 8) }); y -= a + cw; ducts.push({ id: id('c'), o: 'h', x: m + cw, y, len: W - 2 * (m + cw), w: cw, h: ch }); }
+  return { rails, ducts };
+}
+
+/* ---------- sección automática ---------- */
+export function seccionPara(In, temp = 40, min = 0) { if (!In) return null; return MM.find(m => m >= min && AMP[m] * FTEMP[temp] >= In) || 35; }
+
+/* ---------- revisión ---------- */
+export function revisar(P, cat, A, R) {
+  const out = [], e = (sev, msg, sel) => out.push({ sev, msg, sel }), nom = id => nomItem(A.byId.get(id) || { tag: '?' });
+  const vis = new Set();
+  for (const c of A.conf) { const k = [c.a, c.b].sort() + c.net.id; if (vis.has(k)) continue; vis.add(k); e(2, `Cortocircuito: ${POTNOM[c.a]} y ${POTNOM[c.b]} quedan unidos en ${[...c.net.items].slice(0, 4).map(nom).join(', ')}.`, { t: 'item', id: [...c.net.items][0] }); }
+  const f = FTEMP[P.temp] || 1, hilos = new Map();
+  for (const w of P.wires) {
+    for (const k of [w.a, w.b]) hilos.set(k, (hilos.get(k) || 0) + 1);
+    const n = A.netOf(w.a); if (!n) continue; const de = `${nom(unK(w.a)[0])}:${unK(w.a)[1].trim()} → ${nom(unK(w.b)[0])}:${unK(w.b)[1].trim()}`;
+    if (n.prot && n.pot !== 'PE' && AMP[w.mm] * f < n.prot) e(1, `Conductor ${n.label} (${de}) de ${String(w.mm).replace('.', ',')} mm² admite ${(AMP[w.mm] * f).toFixed(1).replace('.', ',')} A y su protección es de ${String(n.prot).replace('.', ',')} A.`, { t: 'wire', id: w.id });
+    if (n.pot === 'PE' && w.color !== 'verde-amarillo') e(1, `La tierra ${de} no es verde-amarillo.`, { t: 'wire', id: w.id });
+    if (n.pot !== 'PE' && w.color === 'verde-amarillo') e(2, `${de} usa verde-amarillo y no es tierra.`, { t: 'wire', id: w.id });
+    for (const k of [w.a, w.b]) { const c = A.C(A.byId.get(unK(k)[0]) || {}); if (c?.maxmm && w.mm > c.maxmm) e(1, `${nom(unK(k)[0])} admite hasta ${c.maxmm} mm² y recibe ${w.mm} mm².`, { t: 'wire', id: w.id }); }
+    if (R.rutas.get(w.id)?.sinCanal) e(0, `${de} no pasa por canaleta.`, { t: 'wire', id: w.id });
+  }
+  for (const [k, n] of hilos) if (n > 2) e(1, `${nom(unK(k)[0])}:${unK(k)[1].trim()} tiene ${n} conductores en un mismo borne; agrega un borne o un distribuidor.`, { t: 'item', id: unK(k)[0] });
+  const tags = new Map(), clase = (p, s) => s === 'L' ? /^L\d/.test(p) : s === 'NL' ? p === 'N' || /^L\d/.test(p) : p === s || p === 'S';
+  for (const it of A.items) {
+    const c = A.C(it), n = nomItem(it), s = { t: 'item', id: it.id };
+    if (c.kind !== 'tope') { if (tags.has(n)) e(1, `La etiqueta ${n} está repetida.`, s); tags.set(n, 1); }
+    let faltan = [];
+    for (const [t, pot] of Object.entries(c.sup || {})) { const N = A.netOf(K(it.id, t)); if (!N.wires.length) faltan.push(t.trim()); else if (N.pot && !clase(N.pot, pot)) e(2, `${n}: el borne ${t.trim()} espera ${pot === 'L' ? 'fase' : pot === 'NL' ? 'neutro o fase' : POTNOM[pot]} y recibe ${POTNOM[N.pot]}.`, s); }
+    if (faltan.length) e(1, `${n}: falta conectar ${faltan.join(', ')}.`, s);
+    for (const t of c.pe || []) if (!A.netOf(K(it.id, t)).wires.length) e(1, `${n}: falta la tierra (${t.trim()}).`, s);
+    if (c.links && !c.sup && c.kind !== 'pulsador' && c.links.every(([a, b]) => !A.netOf(K(it.id, a)).wires.length && !A.netOf(K(it.id, b)).wires.length)) e(0, `${n} todavía no tiene conexiones.`, s);
+    if (c.mount === 'din') { const r = P.rails.find(r => r.id === it.rail); if (r && (it.x - c.w / 2 < r.x - .5 || it.x + c.w / 2 > r.x + r.len + .5)) e(1, `${n} sobresale del riel.`, s); if (r) for (const d of P.ducts) if (d.o === 'h' && it.x > d.x && it.x < d.x + d.len) { const top = r.y + c.h / 2, bot = r.y - c.h / 2; if (top > d.y + 1 && bot < d.y + d.w - 1) { e(1, `${n} choca con una canaleta; separa el riel.`, s); break; } } }
+    if (c.mount !== 'field' && c.mount !== 'door' && c.d + RAILH + 20 > P.enc.d) e(1, `${n} mide ${c.d} mm de fondo y casi toca la puerta (gabinete de ${P.enc.d} mm).`, s);
+    if (c.mount === 'plate') for (const o of A.items) if (o.id < it.id && A.C(o).mount === 'plate') { const q = A.C(o); if (Math.abs(o.x - it.x) < (q.w + c.w) / 2 - .5 && Math.abs(o.y - it.y) < (q.h + c.h) / 2 - .5) e(1, `${n} se superpone con ${nomItem(o)}.`, s); }
+  }
+  for (const d of P.ducts) { const p = R.lleno.get(d.id); if (p > 60) e(1, `Canaleta ${d.w}x${d.h} ocupada al ${Math.round(p)} %; conviene no pasar de 60 %.`, { t: 'duct', id: d.id }); }
+  return out.sort((a, b) => b.sev - a.sev);
+}
+
+/* color y número sugeridos para un cable nuevo */
+export const colorDe = pot => POTCOL[pot] || 'gris';
+export { rating };

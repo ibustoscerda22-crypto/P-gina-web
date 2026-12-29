@@ -1,0 +1,61 @@
+// Escena 3D del tablero: cámara, selección, borne más cercano y fantasma al colocar.
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { modelo, riel, canaleta, gabinete, puerta, conductor, terminal, mat } from './modelos.js';
+import { itemPos, termPos, unK, K, FIELDY } from './electrico.js';
+import { FER, OD } from './catalogo.js';
+
+const V3 = THREE.Vector3;
+export class Vista {
+  constructor(host, fondo) {
+    this.host = host; const r = this.r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: false }); r.setPixelRatio(Math.min(devicePixelRatio, 2)); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap; r.shadowMap.autoUpdate = false; r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.05;
+    host.append(r.domElement); r.domElement.id = 'lienzo'; r.domElement.setAttribute('aria-label', 'Tablero en 3D'); r.domElement.setAttribute('role', 'img');
+    this.sc = new THREE.Scene(); const pm = new THREE.PMREMGenerator(r); this.sc.environment = pm.fromScene(new RoomEnvironment(), .04).texture; this.sc.environmentIntensity = .75; this.fondo(fondo);
+    this.cam = new THREE.PerspectiveCamera(32, 1, 20, 20000); this.ct = new OrbitControls(this.cam, r.domElement); this.ct.enableDamping = false; this.ct.screenSpacePanning = true; this.ct.zoomToCursor = true; this.ct.addEventListener('change', () => this.pintar()); this.ct.minDistance = 80; this.ct.maxDistance = 9000; Object.assign(this.ct, { minAzimuthAngle: -1.45, maxAzimuthAngle: 1.45, minPolarAngle: .35, maxPolarAngle: 2.7 });
+    this.sol = new THREE.DirectionalLight('#fff', 1.9); this.sol.castShadow = true; this.sol.shadow.mapSize.set(2048, 2048); this.sol.shadow.bias = -.0004; this.sol.shadow.normalBias = .6; this.sc.add(this.sol, this.sol.target);
+    this.raiz = new THREE.Group(); this.sc.add(this.raiz); this.ray = new THREE.Raycaster();
+    r.domElement.addEventListener('webglcontextlost', e => { e.preventDefault(); this.perdido = true; }); r.domElement.addEventListener('webglcontextrestored', () => { this.perdido = false; this.r.shadowMap.needsUpdate = true; this.pintar(); });
+    new ResizeObserver(() => this.medir()).observe(host); this.medir();
+  }
+  fondo(c) { this.sc.background = new THREE.Color(c); this.pintar(); }
+  medir() { const w = this.host.clientWidth, h = this.host.clientHeight; if (!w || !h) return; this.r.setSize(w, h); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); if (this.reencuadrar) { const f = this.reencuadrar; this.encuadrar(f); } this.pintar(); }
+  pintar() { if (this.cola) return; this.cola = requestAnimationFrame(() => { this.cola = 0; if (!this.perdido && this.host.clientWidth) this.r.render(this.sc, this.cam); }); }
+  encuadrar(cual = 'iso') {
+    this.ultima = cual; const e = this.enc || { w: 600, h: 600, d: 250 }, campo = this.hayCampo, y0 = campo ? FIELDY - 60 : -40, y1 = e.h + 110, c = new V3(e.w / 2, (y0 + y1) / 2, cual === 'iso' ? e.d * .3 : 0), dir = cual === 'iso' ? new V3(.42, .2, 1) : new V3(0, 0, 1); dir.normalize();
+    if (!this.host.clientWidth) { this.reencuadrar = cual; return; } this.reencuadrar = null;
+    const t = Math.tan(this.cam.fov * Math.PI / 360), m = cual === 'iso' ? 1.14 : 1.04, dist = Math.max((y1 - y0) / 2 / t, (e.w + 90 + (cual === 'iso' ? e.d * .6 : 0)) / 2 / t / this.cam.aspect) * m + e.d * .6; this.ct.target.copy(c); this.cam.position.copy(c).addScaledVector(dir, dist); this.ct.update(); this.pintar();
+  }
+  limpiar() { this.raiz.traverse(m => { if (m.userData.wire || m.userData.eti) m.geometry?.dispose(); if (m.userData.eti) m.material.dispose(); if (m.isInstancedMesh) m.dispose(); }); this.raiz.clear(); }
+  construir(P, cat, A, R, o) { // o: {sel, puerta, tapas, cables, bornes, inicio, mallas}
+    this.limpiar(); this.P = P; this.cat = cat; this.enc = P.enc; this.items = new Map(); this.terms = []; const G = this.raiz, { w, h, d } = P.enc, sel = o.sel || {};
+    G.add(gabinete(P.enc)); for (const r of P.rails) G.add(riel(r)); for (const c of P.ducts) G.add(canaleta(c, o.tapas));
+    if (o.puerta !== 'retirada') { const p = puerta(P.enc, o.puerta); p.position.z = d - 9; G.add(p); }
+    const oculto = c => c.mount === 'door' && o.puerta === 'retirada' || c.mount !== 'door' && c.mount !== 'field' && o.puerta === 'cerrada'; this.hayCampo = false;
+    for (const it of P.items) { const c = cat.get(it.ref); if (!c) continue; if (c.mount === 'field') this.hayCampo = true; if (oculto(c)) continue; const g = modelo(c, it, o.mallas), p = itemPos(P, it, c); g.position.set(p.x, p.y, p.z); G.add(g); this.items.set(it.id, g); for (const t of [...c.top, ...c.bot]) { const q = termPos(P, it, c, t); if (q) this.terms.push({ k: K(it.id, t), v: new V3(q.x, q.y, q.z + 2) }); } }
+    if (o.cables) for (const wr of P.wires) {
+      const rt = R.rutas.get(wr.id), ia = A.byId.get(unK(wr.a)[0]), ib = A.byId.get(unK(wr.b)[0]); if (!rt || !ia || !ib) continue; if (oculto(cat.get(ia.ref)) || oculto(cat.get(ib.ref))) continue;
+      const od = OD[wr.mm] || 3; G.add(conductor(wr, rt, od, wr.color, sel.t === 'wire' && sel.id === wr.id)); const f = FER[wr.mm] || ['', '#999', 8], n = rt.pts.length;
+      if (wr.fa !== 'nada') G.add(terminal(wr.fa, f[1], f[2], od, rt.pts[0], rt.pts[1])); if (wr.fb !== 'nada') G.add(terminal(wr.fb, f[1], f[2], od, rt.pts[n - 1], rt.pts[n - 2]));
+    }
+    const caja = sel.t === 'item' ? this.items.get(sel.id) : sel.t === 'rail' || sel.t === 'duct' ? G.children.find(g => g.userData[sel.t] === sel.id) : null;
+    if (caja) { const b = new THREE.Box3().setFromObject(caja).expandByScalar(1.5), hl = new THREE.Box3Helper(b, '#1240e0'); hl.material.depthTest = false; hl.material.transparent = true; hl.renderOrder = 9; G.add(hl); this.marco = hl; } else this.marco = null;
+    if (o.bornes && this.terms.length) { const usados = new Set(P.wires.flatMap(x => [x.a, x.b])), im = new THREE.InstancedMesh(new THREE.SphereGeometry(2.1, 10, 8), new THREE.MeshBasicMaterial({ depthTest: false, transparent: true, opacity: .92 }), this.terms.length), M = new THREE.Matrix4(), c = new THREE.Color(); this.terms.forEach((t, i) => { const s = t.k === o.inicio ? 1.9 : 1; M.makeScale(s, s, s).setPosition(t.v); im.setMatrixAt(i, M); im.setColorAt(i, c.set(t.k === o.inicio ? '#ff6a00' : usados.has(t.k) ? '#7e8ba3' : '#1240e0')); }); im.renderOrder = 8; im.frustumCulled = false; G.add(im); }
+    const m = Math.max(w, h) + 300; this.sol.position.set(w * .15, h + 500, 1600); this.sol.target.position.set(w / 2, h / 2 - 60, 0); const s = this.sol.shadow.camera; s.left = s.bottom = -m * .75; s.right = s.top = m * .75; s.near = 100; s.far = 4000; s.updateProjectionMatrix(); this.r.shadowMap.needsUpdate = true; this.pintar();
+  }
+  ndc(x, y) { const b = this.r.domElement.getBoundingClientRect(); return new THREE.Vector2((x - b.left) / b.width * 2 - 1, 1 - (y - b.top) / b.height * 2); }
+  dentro(x, y) { const e = document.elementFromPoint(x, y); return e === this.r.domElement; }
+  tocar(x, y) { this.ray.setFromCamera(this.ndc(x, y), this.cam); for (const h of this.ray.intersectObjects(this.raiz.children, true)) { if (h.object.material?.opacity < .5 || h.object.isInstancedMesh || h.object.isLine) continue; let o = h.object; while (o && o !== this.raiz) { const u = o.userData; if (u.item) return { t: 'item', id: u.item }; if (u.wire) return { t: 'wire', id: u.wire }; if (u.rail) return { t: 'rail', id: u.rail }; if (u.duct) return { t: 'duct', id: u.duct }; o = o.parent; } return null; } return null; }
+  borne(x, y, max = 24) { const b = this.r.domElement.getBoundingClientRect(), q = new V3(); let best = null, bd = max; for (const t of this.terms) { q.copy(t.v).project(this.cam); if (q.z > 1) continue; const d = Math.hypot((q.x + 1) / 2 * b.width + b.left - x, (1 - q.y) / 2 * b.height + b.top - y); if (d < bd) { bd = d; best = t.k; } } return best; }
+  punto(x, y, z) { this.ray.setFromCamera(this.ndc(x, y), this.cam); const v = new V3(); return this.ray.ray.intersectPlane(new THREE.Plane(new V3(0, 0, 1), -z), v); }
+  proyectar(k) { const t = this.terms.find(t => t.k === k); if (!t) return null; const b = this.r.domElement.getBoundingClientRect(), q = t.v.clone().project(this.cam); return { x: (q.x + 1) / 2 * b.width + b.left, y: (1 - q.y) / 2 * b.height + b.top }; }
+  fantasma(c, it, mallas) { if (this.fa) { this.sc.remove(this.fa); this.fa = null; } if (c) { const g = modelo(c, it, mallas), m = new THREE.MeshBasicMaterial({ color: '#1240e0', transparent: true, opacity: .45, depthWrite: false }); g.traverse(o => { if (o.isMesh) { o.material = m; o.castShadow = false; } }); g.visible = false; this.fa = g; this.famat = m; this.sc.add(g); } this.pintar(); }
+  moverFantasma(p, ok) { if (!this.fa) return; this.fa.visible = !!p; if (p) this.fa.position.set(p.x, p.y, p.z); this.famat.color.set(ok ? '#1240e0' : '#d2232a'); this.pintar(); }
+}
+/* visor pequeño para revisar un modelo importado */
+export class Mini {
+  constructor(host) { this.r = new THREE.WebGLRenderer({ antialias: true, alpha: true }); this.r.setPixelRatio(Math.min(devicePixelRatio, 2)); host.append(this.r.domElement); this.host = host; this.sc = new THREE.Scene(); this.sc.add(new THREE.HemisphereLight('#fff', '#8a93a5', 2.2)); const l = new THREE.DirectionalLight('#fff', 2); l.position.set(1, 2, 3); this.sc.add(l); this.cam = new THREE.PerspectiveCamera(30, 1, 1, 20000); this.ct = new OrbitControls(this.cam, this.r.domElement); this.ct.addEventListener('change', () => this.pintar()); }
+  poner(g, s) { if (this.g) this.sc.remove(this.g); this.g = g; this.sc.add(g); g.position.set(0, 0, -s[2] / 2); const m = Math.max(...s) * 2.6 + 20, w = this.host.clientWidth || 260, h = this.host.clientHeight || 200; this.r.setSize(w, h); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); this.cam.position.set(m * .4, m * .3, m * .9); this.ct.target.set(0, 0, 0); this.ct.update(); this.pintar(); }
+  pintar() { this.r.render(this.sc, this.cam); }
+  fin() { this.ct.dispose(); this.r.dispose(); this.r.forceContextLoss(); this.r.domElement.remove(); }
+}

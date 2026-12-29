@@ -1,0 +1,135 @@
+// Catálogo base. Medidas en mm (ancho w, alto h, fondo d desde el riel o la placa).
+// conf:true = medida contrastada con ficha de fabricante; el resto es aproximada y editable.
+
+export const CATS = ['Protección', 'Bornes y distribución', 'Fuentes', 'Relés y contactores', 'Control y red', 'Variadores', 'Servicios y puerta', 'Equipos en terreno', 'Estructura', 'Mis componentes'];
+
+const IN = [1, 2, 3, 4, 6, 10, 13, 16, 20, 25, 32, 40, 50, 63];
+const odd = (n, k = 1) => Array.from({ length: n }, (_, i) => String(k + 2 * i));
+const pares = n => odd(n).map((a, i) => [a, String(2 * i + 2)]);
+const seq = (n, f = i => String(i + 1)) => Array.from({ length: n }, (_, i) => f(i));
+
+const L = [];
+const add = o => { L.push({ mount: 'din', h: 85, d: 70, top: [], bot: [], brand: '', code: '', ...o }); };
+
+/* ---------- Protección ---------- */
+const POL = { 1: 'monopolar', 2: 'bipolar', 3: 'tripolar', 4: 'tetrapolar' };
+for (const p of [1, 2, 3, 4]) add({
+  id: `mcb${p}`, cat: 'Protección', kind: 'mcb', sym: 'polos', pol: 'mcb', prefix: 'TM', name: `Automático ${p}P`, desc: `Termomagnético ${POL[p]}`,
+  brand: 'Schneider iC60N', w: 18 * p, h: 85, d: 78.5, conf: true, poles: p, top: odd(p), bot: seq(p, i => String(2 * i + 2)), links: pares(p), prot: true, power: true,
+  opts: { In: IN, curva: ['B', 'C', 'D'] }, def: { In: p > 2 ? 25 : 10, curva: 'C' }
+});
+for (const p of [2, 4]) add({
+  id: `rcd${p}`, cat: 'Protección', kind: 'rcd', sym: 'polos', pol: 'rcd', prefix: 'ID', name: `Diferencial ${p}P`, desc: `Interruptor diferencial ${POL[p]}`,
+  brand: 'Schneider iID', w: 18 * p, h: 90.4, d: 74.3, conf: true, poles: p, power: true,
+  top: p === 2 ? ['1', 'N'] : ['1', '3', '5', 'N'], bot: p === 2 ? ['2', "N'"] : ['2', '4', '6', "N'"],
+  links: p === 2 ? [['1', '2'], ['N', "N'"]] : [['1', '2'], ['3', '4'], ['5', '6'], ['N', "N'"]],
+  opts: { In: [25, 40, 63, 80], sens: ['30 mA', '300 mA'] }, def: { In: p === 2 ? 25 : 40, sens: p === 2 ? '30 mA' : '300 mA' }
+});
+for (const p of [3, 4]) add({
+  id: `sec${p}`, cat: 'Protección', kind: 'sec', sym: 'polos', pol: 'sec', prefix: 'SP', name: `Seccionador ${p}P con LOTO`, desc: `Seccionador principal ${POL[p]} bloqueable`,
+  w: 18 * p + 18, h: 88, d: 70, poles: p, power: true, top: odd(p), bot: seq(p, i => String(2 * i + 2)), links: pares(p),
+  opts: { In: [25, 32, 40, 63, 80, 100, 125] }, def: { In: 40 }
+});
+add({ id: 'gmot', cat: 'Protección', kind: 'gmot', sym: 'polos', pol: 'mcb', prefix: 'GM', name: 'Guardamotor 3P', desc: 'Guardamotor magnetotérmico regulable', w: 45, h: 89, d: 78, poles: 3, prot: true, power: true, top: ['1', '3', '5'], bot: ['2', '4', '6'], links: pares(3), opts: { In: [1, 1.6, 2.5, 4, 6.3, 10, 14, 18, 25, 32] }, def: { In: 4 } });
+add({ id: 'spd4', cat: 'Protección', kind: 'spd', sym: 'caja', prefix: 'DPS', name: 'Descargador de sobretensión 4P', desc: 'DPS clase II', w: 72, h: 90, d: 66, top: ['L1', 'L2', 'L3', 'N'], bot: ['PE'], pe: ['PE'] });
+add({ id: 'pfus1', cat: 'Protección', kind: 'pfus', sym: 'polos', pol: 'fus', prefix: 'FU', name: 'Portafusible 10x38 1P', desc: 'Portafusible seccionable 10x38', w: 17.5, h: 81, d: 64, poles: 1, prot: true, power: true, top: ['1'], bot: ['2'], links: [['1', '2']], opts: { In: [1, 2, 4, 6, 10, 16, 20, 25, 32] }, def: { In: 2 } });
+
+/* ---------- Bornes y distribución ---------- */
+add({ id: 'acom', cat: 'Bornes y distribución', kind: 'acom', sym: 'origen', prefix: 'X', name: 'Acometida 3F+N+PE', desc: 'Bornes de llegada de planta 16 mm²', w: 62, h: 60, d: 48, top: ['L1', 'L2', 'L3', 'N', 'PE'], bot: ['l1', 'l2', 'l3', 'n', 'pe'], bridge: [['L1', 'l1'], ['L2', 'l2'], ['L3', 'l3'], ['N', 'n'], ['PE', 'pe']], emit: { l1: 'L1', l2: 'L2', l3: 'L3', n: 'N', pe: 'PE' }, src: true, wideTerms: 1 });
+add({ id: 'acom1', cat: 'Bornes y distribución', kind: 'acom', sym: 'origen', prefix: 'X', name: 'Acometida monofásica F+N+PE', desc: 'Bornes de llegada monofásica 16 mm²', w: 37, h: 60, d: 48, top: ['L1', 'N', 'PE'], bot: ['l1', 'n', 'pe'], bridge: [['L1', 'l1'], ['N', 'n'], ['PE', 'pe']], emit: { l1: 'L1', n: 'N', pe: 'PE' }, src: true });
+add({ id: 'borne25', cat: 'Bornes y distribución', kind: 'borne', sym: 'borne', prefix: 'X', name: 'Borne de paso 2,5 mm²', desc: 'Borne push-in 2 conductores, gris', brand: 'WAGO', code: '2202-1201', w: 5.2, h: 48.5, d: 39.5, conf: true, top: ['a'], bot: ['b'], bridge: [['a', 'b']], maxmm: 4, block: true, puente: '2002-402' });
+add({ id: 'borneN', cat: 'Bornes y distribución', kind: 'borne', sym: 'borne', col: 'azul', prefix: 'X', name: 'Borne neutro 2,5 mm²', desc: 'Borne push-in 2 conductores, azul', brand: 'WAGO', code: '2202-1204', w: 5.2, h: 48.5, d: 39.5, top: ['a'], bot: ['b'], bridge: [['a', 'b']], maxmm: 4, block: true, puente: '2002-402' });
+add({ id: 'bornePE', cat: 'Bornes y distribución', kind: 'borne', sym: 'borne', col: 'pe', prefix: 'X', name: 'Borne de tierra 2,5 mm²', desc: 'Borne push-in PE a riel', brand: 'WAGO', code: '2202-1207', w: 5.2, h: 48.5, d: 39.5, top: ['a'], bot: ['b'], bridge: [['a', 'b']], maxmm: 4, block: true, puente: '2002-402' });
+add({ id: 'borne10', cat: 'Bornes y distribución', kind: 'borne', sym: 'borne', prefix: 'X', name: 'Borne de paso 10 mm²', desc: 'Borne 2 conductores 10 mm²', w: 10, h: 58, d: 46, top: ['a'], bot: ['b'], bridge: [['a', 'b']], maxmm: 16, block: true });
+add({ id: 'fusb', cat: 'Bornes y distribución', kind: 'fusb', sym: 'polos', pol: 'fus', prefix: 'F', name: 'Borne portafusible 5x20', desc: 'Borne portafusible con LED 5x20 mm', brand: 'WAGO', code: '2202-1611/1000-541', w: 6.2, h: 66, d: 50, top: ['1'], bot: ['2'], links: [['1', '2']], prot: true, maxmm: 4, opts: { In: [0.2, 0.5, 1, 2, 3, 4, 6.3] }, def: { In: 2 } });
+add({ id: 'ptfix', cat: 'Bornes y distribución', kind: 'ptfix', sym: 'dist', prefix: 'PTFX', name: 'Distribuidor PTFIX 18 vías', desc: 'Distribuidor push-in 1x6 + 18x2,5 mm²', brand: 'Phoenix Contact', code: 'PTFIX 6/18X2,5', w: 56.5, h: 45.7, d: 38, top: ['a', ...seq(9)], bot: seq(9, i => String(i + 10)), bridge: [['a', ...seq(18)]], maxmm: 6, opts: { color: ['rojo', 'azul', 'verde', 'gris'] }, def: { color: 'gris' } });
+add({ id: 'rep4', cat: 'Bornes y distribución', kind: 'rep', sym: 'dist', prefix: 'RP', name: 'Repartidor tetrapolar 125 A', desc: 'Repartidor modular 4P, 1 entrada y 5 salidas por polo', w: 100, h: 90, d: 50, top: ['L1', 'L2', 'L3', 'N'], bot: ['11', '12', '13', '14', '15', '21', '22', '23', '24', '25', '31', '32', '33', '34', '35', '41', '42', '43', '44', '45'], bridge: [['L1', '11', '12', '13', '14', '15'], ['L2', '21', '22', '23', '24', '25'], ['L3', '31', '32', '33', '34', '35'], ['N', '41', '42', '43', '44', '45']], maxmm: 25 });
+add({ id: 'barraPE', cat: 'Bornes y distribución', kind: 'barra', sym: 'dist', mount: 'plate', prefix: 'TP', name: 'Barra de tierra 12 puntos', desc: 'Barra de cobre con 12 bornes', w: 160, h: 18, d: 32, top: seq(12), bot: [], bridge: [seq(12)], maxmm: 25 });
+add({ id: 'tope', cat: 'Bornes y distribución', kind: 'tope', sym: 'nada', prefix: 'TF', name: 'Tope final de riel', desc: 'Tope final para riel DIN 35', w: 8, h: 50, d: 36 });
+
+/* ---------- Fuentes ---------- */
+const psu = (id, code, A, w, tri, name) => add({ id, cat: 'Fuentes', kind: 'psu', sym: 'fuente', prefix: 'PS', name, desc: `Fuente 24 VDC ${A} A, entrada ${tri ? 'trifásica' : 'monofásica'}`, brand: 'Phoenix Contact TRIO', code, w, h: 130, d: 115, conf: !tri && w > 40, amp: A, top: ['+', '+ ', '-', '- ', '13', '14'], bot: tri ? ['L1', 'L2', 'L3', 'PE'] : ['L', 'N', 'PE'], bridge: [['+', '+ '], ['-', '- ']], links: [], emit: { '+': '+24', '-': '0V' }, sup: tri ? { L1: 'L', L2: 'L', L3: 'L' } : { L: 'L', N: 'NL' }, pe: ['PE'] });
+psu('ps5', '2903148', 5, 35, false, 'Fuente 24 VDC 5 A');
+psu('ps10', '2903149', 10, 42, false, 'Fuente 24 VDC 10 A');
+psu('ps20', '2903151', 20, 68, false, 'Fuente 24 VDC 20 A');
+psu('ps20t', '2903155', 20, 68, true, 'Fuente 24 VDC 20 A trifásica');
+add({ id: 'psasi', cat: 'Fuentes', kind: 'psu', sym: 'fuente', prefix: 'PS', name: 'Fuente ASi 30 VDC 8 A', desc: 'Fuente ASi 30 VDC', brand: 'Bihl+Wiedemann', code: 'BW4219', w: 70, h: 125, d: 120, amp: 8, top: ['L', 'N', 'PE'], bot: ['+', '-'], emit: { '+': 'ASi+', '-': 'ASi-' }, sup: { L: 'L', N: 'NL' }, pe: ['PE'] });
+
+/* ---------- Relés y contactores ---------- */
+add({ id: 'cont9', cat: 'Relés y contactores', kind: 'cont', sym: 'polos', pol: 'na', prefix: 'K', name: 'Contactor 3P 9 A, bobina 24 VDC', desc: 'Contactor tripolar 9 A con auxiliar NC', brand: 'Schneider TeSys D', code: 'LC1D09BD', w: 45, h: 77, d: 95, conf: true, power: true, poles: 3, top: ['A1', '1', '3', '5', '21'], bot: ['A2', '2', '4', '6', '22'], links: [['1', '2'], ['3', '4'], ['5', '6'], ['21', '22']], coil: ['A1', 'A2'], sup: { A1: '+24', A2: '0V' }, nc: ['21'] });
+add({ id: 'contS', cat: 'Relés y contactores', kind: 'cont', sym: 'polos', pol: 'na', seg: true, prefix: 'SK', name: 'Contactor de seguridad 3P', desc: 'Contactor de seguridad 9 A, contacto espejo', brand: 'Allen-Bradley', code: '100S-C09DJ14C', w: 45, h: 81, d: 125, power: true, poles: 3, top: ['A1', '1', '3', '5', '21'], bot: ['A2', '2', '4', '6', '22'], links: [['1', '2'], ['3', '4'], ['5', '6'], ['21', '22']], coil: ['A1', 'A2'], sup: { A1: '+24', A2: '0V' }, nc: ['21'] });
+add({ id: 'psr', cat: 'Relés y contactores', kind: 'rseg', sym: 'polos', pol: 'na', seg: true, prefix: 'RS', name: 'Relé de seguridad 3NA', desc: 'Relé de seguridad 2 canales, 3 contactos NA 6 A', brand: 'Phoenix Contact', code: 'PSR-MC40-3NO-1DO-24DC-SP', w: 12.5, h: 116.6, d: 114.5, conf: true, dosfilas: true, top: ['A1', 'S12', 'S22', 'S34', '13', '23', '33'], bot: ['A2', 'S11', 'S21', 'M1', '14', '24', '34'], links: [['13', '14'], ['23', '24'], ['33', '34']], coil: ['A1', 'A2'], sup: { A1: '+24', A2: '0V' } });
+add({ id: 'xpsuaf', cat: 'Relés y contactores', kind: 'rseg', sym: 'polos', pol: 'na', seg: true, prefix: 'RS', name: 'Relé de seguridad Preventa 22,5 mm', desc: 'Módulo de seguridad universal, 3 contactos NA', brand: 'Schneider Preventa', code: 'XPSUAF13AP', w: 22.6, h: 125, d: 117.2, conf: true, dosfilas: true, top: ['A1', 'S12', 'S22', 'S34', '13', '23', '33'], bot: ['A2', 'S11', 'S21', '14', '24', '34'], links: [['13', '14'], ['23', '24'], ['33', '34']], coil: ['A1', 'A2'], sup: { A1: '+24', A2: '0V' } });
+add({ id: 'bwu2539', cat: 'Relés y contactores', kind: 'rseg', sym: 'polos', pol: 'na', seg: true, prefix: 'SR', name: 'Relé de seguridad 2 canales', desc: 'Relé de salida de seguridad 2 canales', brand: 'Bihl+Wiedemann', code: 'BWU2539', w: 22.5, h: 99, d: 114, top: ['1A1', '2A1', '13', '23'], bot: ['1A2', '2A2', '14', '24'], links: [['13', '14'], ['23', '24']], sup: { '1A2': '0V', '2A2': '0V' } });
+add({ id: 'rele6', cat: 'Relés y contactores', kind: 'rele', sym: 'polos', pol: 'na', prefix: 'RL', name: 'Relé de interfaz 6 mm', desc: 'Relé 24 VDC, 1 contacto conmutado', w: 6.2, h: 94, d: 81, dosfilas: true, top: ['A1', '11'], bot: ['A2', '14', '12'], links: [['11', '14']], coil: ['A1', 'A2'], sup: { A1: '+24', A2: '0V' } });
+add({ id: 'ssr', cat: 'Relés y contactores', kind: 'rele', sym: 'polos', pol: 'na', prefix: 'RL', name: 'Relé de estado sólido 6 mm', desc: 'Módulo de relé de estado sólido 24 VDC', brand: 'WAGO', code: '857-724', w: 6, h: 96, d: 94, dosfilas: true, top: ['A1', '13+'], bot: ['A2', '14'], links: [['13+', '14']], coil: ['A1', 'A2'], sup: { A1: '+24', A2: '0V' } });
+
+/* ---------- Control y red ---------- */
+const box = o => add({ sym: 'caja', kind: 'modulo', cat: 'Control y red', ...o });
+box({ id: 'plc', prefix: 'PLC', name: 'PLC compacto 14DI / 10DO', desc: 'PLC 24 VDC compacto', w: 110, h: 100, d: 75, plc: true, top: ['L+', 'M', 'PE', ...seq(14, i => `DI${i}`)], bot: ['2L+', '2M', ...seq(10, i => `DO${i}`)], sup: { 'L+': '+24', M: '0V', '2L+': '+24', '2M': '0V' }, pe: ['PE'] });
+box({ id: 'io16', prefix: 'IO', name: 'Módulo E/S 16DI / 16DO', desc: 'Módulo de entradas y salidas digitales 24 VDC', w: 104, h: 115, d: 49, plc: true, top: ['24V', '0V', ...seq(16, i => `DO${i + 1}`)], bot: ['24V ', '0V ', ...seq(16, i => `DI${i + 1}`)], bridge: [['24V', '24V '], ['0V', '0V ']], sup: { '24V': '+24', '0V': '0V' } });
+box({ id: 'gwasi', prefix: 'GW', name: 'Gateway ASi con monitor', desc: 'Gateway ASi-5/ASi-3 con seguridad', brand: 'Bihl+Wiedemann', code: 'BWU3866', w: 50, h: 105, d: 105, top: ['24V', '0V', 'PE', 'LAN'], bot: ['ASi1+', 'ASi1-', 'ASi2+', 'ASi2-', '1.14', '2.14'], sup: { '24V': '+24', '0V': '0V' }, pe: ['PE'] });
+box({ id: 'sw8', kind: 'switch', prefix: 'SW', name: 'Switch Ethernet 8 puertos', desc: 'Switch industrial 8xRJ45', brand: 'Phoenix Contact', code: '2702324', w: 40, h: 110, d: 90, ports: 8, top: ['24V', '0V', 'PE'], bot: [], sup: { '24V': '+24', '0V': '0V' } });
+box({ id: 'sw16', kind: 'switch', prefix: 'SW', name: 'Switch Ethernet 16 puertos', desc: 'FL SWITCH 1016N', brand: 'Phoenix Contact', code: '1085255', w: 60, h: 117, d: 92, ports: 16, top: ['24V', '0V', 'PE'], bot: [], sup: { '24V': '+24', '0V': '0V' } });
+
+/* ---------- Variadores ---------- */
+const vdf = o => add({ cat: 'Variadores', kind: 'vdf', sym: 'caja', mount: 'plate', prefix: 'VDF', top: ['L1', 'L2', 'L3', 'PE'], bot: ['U', 'V', 'W', 'PE ', 'STO', '24V', 'COM', 'DI1', 'DI2'], bridge: [['PE', 'PE ']], sup: { L1: 'L', L2: 'L', L3: 'L' }, pe: ['PE'], load: ['U', 'V', 'W'], ...o });
+vdf({ id: 'vdf1', name: 'Variador 0,75 kW 380 V', desc: 'Variador compacto 0,75 kW', brand: 'Schneider ATV320', w: 107, h: 143, d: 128 });
+vdf({ id: 'vdf2', name: 'Variador 2,2 kW 380 V', desc: 'Variador compacto 2,2 kW', brand: 'Schneider ATV320', w: 140, h: 184, d: 138 });
+vdf({ id: 'pf525', name: 'PowerFlex 525 marco A', desc: 'Variador 25B, montaje en riel o placa', brand: 'Allen-Bradley', code: '25B-D1P4N114', w: 72, h: 152, d: 172 });
+
+/* ---------- Servicios y puerta ---------- */
+add({ id: 'ench', cat: 'Servicios y puerta', kind: 'enchufe', sym: 'enchufe', prefix: 'TC', name: 'Enchufe riel DIN 2P+T 10/16 A', desc: 'Toma 2P+T Magic con adaptador riel DIN', brand: 'BTicino', code: '5180 + E80AM', w: 45, h: 85, d: 60, top: ['L', 'N', 'PE'], bot: [], sup: { L: 'L', N: 'NL' }, pe: ['PE'] });
+add({ id: 'vent', cat: 'Servicios y puerta', kind: 'vent', sym: 'motor', mount: 'door', prefix: 'VE', name: 'Ventilador con filtro', desc: 'Ventilador de tablero con rejilla', w: 204, h: 204, d: 90, top: ['L', 'N', 'PE'], bot: [], sup: { L: 'L', N: 'NL' }, pe: ['PE'] });
+add({ id: 'pil', cat: 'Servicios y puerta', kind: 'piloto', sym: 'lampara', mount: 'door', prefix: 'H', name: 'Luz piloto LED 22 mm', desc: 'Piloto LED Ø22', w: 30, h: 42, d: 50, top: ['X1'], bot: ['X2'], opts: { color: ['blanco', 'verde', 'rojo', 'amarillo', 'azul'] }, def: { color: 'verde' } });
+add({ id: 'pul', cat: 'Servicios y puerta', kind: 'pulsador', sym: 'polos', pol: 'na', mount: 'door', prefix: 'S', name: 'Pulsador 22 mm 1NA', desc: 'Pulsador Ø22 con contacto NA', w: 30, h: 42, d: 50, top: ['13'], bot: ['14'], links: [['13', '14']], opts: { color: ['verde', 'rojo', 'azul', 'blanco'] }, def: { color: 'verde' } });
+add({ id: 'pe22', cat: 'Servicios y puerta', kind: 'seta', sym: 'polos', pol: 'na', mount: 'door', seg: true, prefix: 'PE', name: 'Parada de emergencia 2NC', desc: 'Seta Ø40 con 2 contactos NC', w: 40, h: 50, d: 60, top: ['11', '21'], bot: ['12', '22'], links: [['11', '12'], ['21', '22']], nc: ['11', '21'] });
+add({ id: 'hmi7', cat: 'Servicios y puerta', kind: 'hmi', sym: 'caja', mount: 'door', prefix: 'HMI', name: 'Panel HMI 7"', desc: 'Panel de operador 7 pulgadas, 24 VDC', w: 212, h: 156, d: 55, top: ['24V', '0V', 'PE', 'LAN'], bot: [], sup: { '24V': '+24', '0V': '0V' }, pe: ['PE'] });
+
+/* ---------- Equipos en terreno ---------- */
+const cam = o => add({ cat: 'Equipos en terreno', mount: 'field', kind: 'campo', bot: [], d: 60, h: 60, ...o });
+cam({ id: 'motor', sym: 'motor', prefix: 'M', name: 'Motor trifásico', desc: 'Motor trifásico 380 V', w: 80, top: ['U', 'V', 'W', 'PE'], pe: ['PE'] });
+cam({ id: 'eq3f', sym: 'caja', prefix: 'EQ', name: 'Equipo trifásico', desc: 'Máquina o controlador alimentado en 380 V', w: 90, top: ['L1', 'L2', 'L3', 'PE'], sup: { L1: 'L', L2: 'L', L3: 'L' }, pe: ['PE'] });
+cam({ id: 'eq1f', sym: 'caja', prefix: 'EQ', name: 'Equipo monofásico', desc: 'Equipo 220 V', w: 70, top: ['L', 'N', 'PE'], sup: { L: 'L', N: 'NL' }, pe: ['PE'] });
+cam({ id: 'eq24', sym: 'caja', prefix: 'EQ', name: 'Equipo 24 VDC', desc: 'Equipo alimentado en 24 VDC', w: 50, top: ['+', '-'], sup: { '+': '+24', '-': '0V' } });
+cam({ id: 'sens', sym: 'caja', prefix: 'SE', name: 'Sensor PNP 3 hilos', desc: 'Sensor M12, 1 marrón, 3 azul, 4 negro', w: 40, h: 40, top: ['1', '3', '4'], sup: { '1': '+24', '3': '0V' } });
+cam({ id: 'ev', sym: 'lampara', carga: 'EV', prefix: 'EV', name: 'Electroválvula 24 VDC', desc: 'Bobina 24 VDC', w: 36, h: 40, top: ['1', '2'], sup: { '2': '0V' } });
+cam({ id: 'torre', sym: 'caja', prefix: 'TS', name: 'Torreta 3 colores + bocina', desc: 'Torreta de señalización 24 VDC', w: 60, h: 90, top: ['0V', 'VE', 'AM', 'RO', 'BZ'], sup: { '0V': '0V' } });
+
+/* ---------- Estructura ---------- */
+add({ id: 'riel', cat: 'Estructura', kind: 'riel', estr: 'rail', name: 'Riel DIN 35x7,5', desc: 'Riel simétrico ranurado', w: 300, h: 35, d: 7.5 });
+for (const [w, h] of [[25, 60], [40, 60], [40, 80], [60, 80], [80, 80]]) add({ id: `can${w}x${h}`, cat: 'Estructura', kind: 'canaleta', estr: 'duct', name: `Canaleta ranurada ${w}x${h}`, desc: `Canaleta PVC gris ${w} mm de ancho, ${h} mm de alto`, w: 300, h: w, d: h, cw: w, ch: h });
+
+export const BASE = L;
+
+/* Tableros comerciales más comunes: ancho x alto x fondo del gabinete */
+export const GABS = [[400, 500, 200], [400, 500, 250], [500, 500, 250], [600, 600, 250], [600, 800, 250], [600, 800, 300], [800, 1000, 300], [800, 1200, 300], [1000, 1200, 300], [800, 2000, 400], [1200, 2000, 400]];
+
+/* Conductores: ampacidad IEC 60204-1, cobre PVC a 40 °C, método B1; od = diámetro exterior H07V-K aprox. */
+export const MM = [0.5, 0.75, 1, 1.5, 2.5, 4, 6, 10, 16, 25, 35];
+export const AMP = { 0.5: 6, 0.75: 8.6, 1: 10.3, 1.5: 13.5, 2.5: 18.3, 4: 24, 6: 31, 10: 44, 16: 59, 25: 77, 35: 96 };
+export const FTEMP = { 30: 1.15, 35: 1.08, 40: 1, 45: 0.91, 50: 0.82, 55: 0.71 };
+export const OD = { 0.5: 2.1, 0.75: 2.4, 1: 2.6, 1.5: 3, 2.5: 3.6, 4: 4.2, 6: 4.8, 10: 6.2, 16: 7.3, 25: 9, 35: 10.4 };
+
+/* Punteras: código de color DIN 46228-4 y largo de casquillo usual */
+export const FER = { 0.5: ['blanco', '#f4f4f2', 8], 0.75: ['gris', '#9aa0a6', 8], 1: ['rojo', '#d2232a', 8], 1.5: ['negro', '#1b1b1d', 8], 2.5: ['azul', '#1f5fd0', 8], 4: ['gris', '#9aa0a6', 10], 6: ['amarillo', '#f2c200', 12], 10: ['rojo', '#d2232a', 12], 16: ['azul', '#1f5fd0', 12], 25: ['amarillo', '#f2c200', 16], 35: ['rojo', '#d2232a', 16] };
+export const TERMINALES = { puntera: 'Puntera simple', doble: 'Puntera doble', ojo: 'Terminal ojo', horquilla: 'Terminal horquilla', nada: 'Sin terminal' };
+
+export const COL = { azul: '#1746c7', negro: '#17181b', rojo: '#c81e25', blanco: '#f3f3ef', 'verde-amarillo': '#3aa33a', café: '#7a4a24', celeste: '#58aee6', amarillo: '#f0c419', naranja: '#ee7a16', gris: '#8d939b', violeta: '#7b46b5' };
+export const POTCOL = { L1: 'azul', L2: 'negro', L3: 'rojo', N: 'blanco', PE: 'verde-amarillo', '+24': 'café', '0V': 'celeste', 'ASi+': 'café', 'ASi-': 'celeste', S: 'gris' };
+export const POTNOM = { L1: 'Fase R', L2: 'Fase S', L3: 'Fase T', N: 'Neutro', PE: 'Tierra', '+24': '+24 VDC', '0V': '0 VDC', 'ASi+': 'ASi +', 'ASi-': 'ASi -', S: 'Señal' };
+
+/* Código comercial del automático según polos y corriente (serie iC60N curva C) */
+export function codigo(c, o = {}) {
+  if (c.kind === 'mcb' && c.brand === 'Schneider iC60N' && o.curva === 'C') return `A9F79${c.poles}${String(o.In).padStart(2, '0')}`;
+  return c.code || '';
+}
+export function rating(c, o = {}) {
+  const n = v => String(v).replace('.', ',');
+  if (c.kind === 'mcb') return `${c.poles}x${o.curva}${n(o.In)}A`;
+  if (c.kind === 'rcd') return `${c.poles}x${n(o.In)}A ${o.sens}`;
+  if (c.kind === 'sec') return `${c.poles}x${n(o.In)}A`;
+  if (o.In) return `${n(o.In)}A`;
+  if (c.kind === 'psu') return `${c.emit['+'] === '+24' ? '24V' : '30V'}/${c.amp}A`;
+  return '';
+}
