@@ -31,8 +31,8 @@ export function localTerms(c) {
     c.top.forEach((id, i) => pon(id, 16 - c.w / 2, i < 4 ? 55 - i * 5.2 : 23 - (i - 4) * 4.4, c.d + 4, 1, [i * 1.9 - 4, 7, 5 + i * .6]));
     c.bot.forEach((id, i, a) => pon(id, 16 - c.w / 2, -28 - i * (a.length > 3 ? 6 : 8), c.d + 4, -1, [3 - i * 2.4, -7, 7 - i * .7])); memoT.set(key, out); return out;
   }
-  if (c.kind === 'rep') { // barras escalonadas
-    c.top.forEach((id, i) => pon(id, -52, 30 - i * 20, c.d * .5 + 8, 1, [i * 2.4 - 4, 8, 6 + i])); c.bot.forEach((id, i) => { const f = Math.floor(i / 14), k = i % 14; pon(id, -42 + k * 7.6 + f * 1.2, 30 - f * 20, c.d * .5 + 8, -1, [0, -8, 8 - f]); }); memoT.set(key, out); return out;
+  if (c.kind === 'rep') { // barras escalonadas con tapa: entradas y salidas van todas por abajo
+    c.top.forEach((id, i) => pon(id, -60 + i * 8, 30 - i * 20, c.d * .5 + 8, -1, [0, -8, 9 - i * 2])); c.bot.forEach((id, i) => { const f = Math.floor(i / 14), k = i % 14; pon(id, -26 + k * 6.4 + f * 1, 30 - f * 20, c.d * .5 + 8, -1, [0, -8, 8 - f]); }); memoT.set(key, out); return out;
   }
   const fila = (ls, s) => {
     const n = ls.length; if (!n) return;
@@ -288,6 +288,10 @@ export function revisar(P, cat, A, R) {
   for (const [t, l] of usadas) if (l.length > 1 && l.some(n => n.wires.some(w => w.num))) e(1, `La marca ${t} se repite en ${l.length} puntos que no están unidos: ${l.slice(0, 3).map(n => { const [i, b] = unK(n.wires[0].a); return `${nom(i)}:${b.trim()}`; }).join(', ')}.`, { t: 'wire', id: l[1].wires[0].id });
   // diferenciales según los pliegos RIC de la SEC
   for (const d of A.items) if (A.C(d).pol === 'sec') { const p = primeras(d), I = +d.o?.In; if (p.length === 1 && corriente(A.C(p[0]), p[0].o) > I) e(1, `${nomItem(d)} es de ${I} A y ${nomItem(p[0])}, que lo sigue, es de ${corriente(A.C(p[0]), p[0].o)} A.`, { t: 'item', id: d.id }); }
+  // el polo N de un equipo tetrapolar es para el neutro
+  for (const i of A.items) if (A.C(i).power && A.C(i).top.includes('N')) {
+    const m = A.C(i).top.filter(t => { const p = A.netOf(K(i.id, t))?.pot; return t === 'N' ? /^L\d/.test(p || '') : p === 'N'; }); if (m.length) e(1, `${nomItem(i)} tiene cruzado el neutro: ${m.map(t => `por ${t} entra ${POTNOM[A.netOf(K(i.id, t)).pot].toLowerCase()}`).join(' y ')}. El neutro va en el polo N.`, { t: 'item', id: i.id });
+  }
   // orden de entrada: automático de caja moldeada, diferencial general y repartidor
   for (const r of A.items) if (A.C(r).kind === 'rep' && /^L\d/.test(A.netOf(K(r.id, A.C(r).top[0]))?.pot || '')) {
     const l = arriba(r).filter(i => A.C(i).power || A.C(i).kind === 'rep'); if (l.some(i => A.C(i).kind === 'rep')) continue;

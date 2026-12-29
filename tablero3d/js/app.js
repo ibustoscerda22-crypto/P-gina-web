@@ -34,17 +34,24 @@ function recalcular() { autos(); R = rutear(P, cat); REV = revisar(P, cat, A, R)
 function commit(f, que) { hist.push(JSON.stringify(P)); if (hist.length > 80) hist.shift(); fut = []; f(); if (sel && !existe(sel)) sel = null; recalcular(); guardar(); if (que) { const t = typeof que === 'function' ? que() : que; if (t) aviso(t); } }
 const existe = s => s.t === 'item' ? IT(s.id) : s.t === 'wire' ? P.wires.some(w => w.id === s.id) : s.t === 'rail' ? P.rails.some(w => w.id === s.id) : P.ducts.some(w => w.id === s.id);
 function mover(de, a) { if (!de.length) return; a.push(JSON.stringify(P)); P = JSON.parse(de.pop()); if (sel && !existe(sel)) sel = null; if (modo?.t === 'cable') modo.a = null; recalcular(); guardar(); }
-function abrir(p, id) { P = p; P.bom ||= []; pid = id; hist = []; fut = []; sel = null; modo = null; folio = 0; recalcular(); vista?.encuadrar('iso'); }
+function abrir(p, id) { if (tG) { clearTimeout(tG); volcar(); } vT = 0; P = p; P.bom ||= []; pid = id; hist = []; fut = []; sel = null; modo = null; folio = 0; recalcular(); vista?.encuadrar('iso'); }
 
 /* ---------- guardado ---------- */
-let tG, escribiendo = false, pend = false; const LS = 'tablero3d:';
+let tG = 0, vT = 0, escribiendo = false, pend = false; const LS = 'tablero3d:';
 const est = t => { $('#estado').textContent = t; };
 function guardar() { est('Sin guardar'); clearTimeout(tG); tG = setTimeout(volcar, 900); }
 async function volcar() {
-  if (escribiendo) { pend = true; return; } escribiendo = true; pid ||= nid('p'); const id = pid, d = { name: P.name, n: P.items.length, t: Date.now(), json: JSON.stringify(P) };
+  tG = 0; if (escribiendo) { pend = true; return; } escribiendo = true;
+  if (pid && caps.db) { const q = proyectos.find(p => p.id === pid); if (q && vT && q.t > vT && q.json !== JSON.stringify(P)) { pid = null; P.name += ' (copia)'; pintarTodo(); aviso('Este tablero cambió en otro lugar mientras lo editabas. Guardé lo tuyo como copia para no perder nada.', 8000); } }
+  pid ||= nid('p'); const id = pid, d = { name: P.name, n: P.items.length, t: Date.now(), json: JSON.stringify(P) }; vT = d.t;
   try { if (caps.db) await caps.db.doc('proyectos/' + id).set(d); else { localStorage.setItem(LS + id, JSON.stringify(d)); proyectos = locales(); } try { localStorage.setItem(LS + 'ultimo', id); } catch { } est('Guardado'); }
   catch (e) { est('No se guardó'); aviso('No se pudo guardar: ' + (e?.message || 'error desconocido') + '. Descarga el proyecto como respaldo desde el menú Proyectos.', 8000); }
   escribiendo = false; if (pend) { pend = false; volcar(); }
+}
+/* el tablero abierto cambió fuera de esta página: se carga lo nuevo y Deshacer vuelve a lo anterior */
+function alDia() {
+  const q = pid && proyectos.find(p => p.id === pid); if (!q || !(q.t > vT) || tG || escribiendo) return; const antes = JSON.stringify(P); vT = q.t; if (q.json === antes) return;
+  let n; try { n = JSON.parse(q.json); } catch { return; } hist.push(antes); fut = []; P = n; P.bom ||= []; if (sel && !existe(sel)) sel = null; modo = null; recalcular(); est('Guardado'); aviso('Cargué la versión más nueva de este tablero. Con Deshacer vuelves a la anterior.', 6000);
 }
 const locales = () => { const o = []; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith(LS + 'p')) o.push({ id: k.slice(LS.length), ...JSON.parse(localStorage.getItem(k)) }); } } catch { } return o.sort((a, b) => b.t - a.t); };
 async function bajar(filename, data) { // solo entrega si el usuario acepta
@@ -310,7 +317,7 @@ const X = {
   irRev: v => { sel = REV[v].sel; tab = 'tablero'; if (sel?.t === 'item' && C(IT(sel.id))?.mount === 'door') op.puerta = 'transparente'; pintarTodo(); panelMovil('prop'); }, folio: v => { folio += +v; pintarPlano(); }, zoom: v => { zoom = Math.min(4, Math.max(1, zoom + +v * .5)); pintarPlano(); }, lista: v => { lista = v; pintarListas(); },
   bajarPDF: (v, b) => ocupado(b, async () => { const J = await jspdf(); await bajar(nomArch('.pdf'), aPDF(hacerPlano(), J).output('blob')); }), bajarDXF: (v, b) => ocupado(b, () => bajar(nomArch('-DXF.zip'), zip(hacerPlano().map((h, i) => ({ nombre: `${String(i + 1).padStart(2, '0')}-${h.titulo.normalize('NFD').replace(/[^\w]+/g, '-')}.dxf`, datos: aDXF(h) }))))), bajarQET: (v, b) => ocupado(b, () => bajar(nomArch('-QElectroTech.zip'), zip([{ nombre: nomArch('.qet'), datos: aQET(P, hacerPlano(), A, { rotulo: T?.xml || '', fecha: hoy() }) }]))),
   bajarCSV: () => { const [t, c, f] = LIS[lista]; bajar(nomArch(`-${t}.csv`), csv([c, ...f()])); }, bajarXLSX: (v, b) => ocupado(b, async () => { const S = await xlsx(), wb = S.utils.book_new(); for (const [t, c, f] of Object.values(LIS)) { const r = f(), ws = S.utils.aoa_to_sheet([c, ...r]); ws['!cols'] = c.map((h, i) => ({ wch: Math.min(48, Math.max(h.length, ...r.slice(0, 200).map(x => String(x[i] ?? '').length)) + 2) })); S.utils.book_append_sheet(wb, ws, t); } await bajar(nomArch('-listas.xlsx'), new Blob([S.write(wb, { type: 'array', bookType: 'xlsx' })])); }),
-  proyectos: () => dlgProyectos(), cerrar, nuevoP: () => { cerrar(); tab = 'tablero'; abrir(vacio(600, 800, 250), null); est(''); panelMovil(null); }, verEjemplo: () => { cerrar(); abrir(ej(), null); est(''); }, duplicarP: () => { cerrar(); const p = clon(P); p.name += ' (copia)'; abrir(p, null); guardar(); }, abrirP: v => { const p = proyectos.find(p => p.id === v); try { const q = JSON.parse(p.json); cerrar(); abrir(q, v); est('Guardado'); try { localStorage.setItem(LS + 'ultimo', v); } catch { } } catch { aviso('Ese proyecto está dañado y no se puede abrir.'); } }, borrarP: v => dlgProyectos(v), borrarPsi: async v => { try { if (v === pid) { clearTimeout(tG); pid = null; est('Sin guardar'); } if (caps.db) await caps.db.doc('proyectos/' + v).delete(); else localStorage.removeItem(LS + v); proyectos = proyectos.filter(p => p.id !== v); dlgProyectos(); } catch (e) { aviso('No se pudo eliminar: ' + (e?.message || e)); } },
+  proyectos: () => dlgProyectos(), cerrar, nuevoP: () => { cerrar(); tab = 'tablero'; abrir(vacio(600, 800, 250), null); est(''); panelMovil(null); }, verEjemplo: () => { cerrar(); abrir(ej(), null); est(''); }, duplicarP: () => { cerrar(); const p = clon(P); p.name += ' (copia)'; abrir(p, null); guardar(); }, abrirP: v => { const p = proyectos.find(p => p.id === v); try { const q = JSON.parse(p.json); cerrar(); abrir(q, v); vT = p.t; est('Guardado'); try { localStorage.setItem(LS + 'ultimo', v); } catch { } } catch { aviso('Ese proyecto está dañado y no se puede abrir.'); } }, borrarP: v => dlgProyectos(v), borrarPsi: async v => { try { if (v === pid) { clearTimeout(tG); pid = null; est('Sin guardar'); } if (caps.db) await caps.db.doc('proyectos/' + v).delete(); else localStorage.removeItem(LS + v); proyectos = proyectos.filter(p => p.id !== v); dlgProyectos(); } catch (e) { aviso('No se pudo eliminar: ' + (e?.message || e)); } },
   exportarP: () => bajar(nomArch('.json'), JSON.stringify(P)), importarP: () => $('#f-json').click(), bomArchivo: () => $('#f-bom').click(), bomDrive: () => dlgDrive(P.rot.proyecto || ''), driveAbrir: v => abrirDrive(drive[v]), bomQuitar: () => commit(() => { P.bom = []; P.bomNom = ''; }, 'BOM quitado')
 };
 const ej = () => { const p = ejemplo(cat); for (const w of p.wires) w.ac = true; return p; };
@@ -341,12 +348,12 @@ async function nube() {
   const u = async n => { try { return await window.claude?.use?.(n) || null; } catch { return null; } }; if (!window.claude?.use) { proyectos = locales(); try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith(LS + 'aj:')) aplicarAjuste(JSON.parse(localStorage.getItem(k))); } } catch { } return; }
   u('downloads').then(x => { caps.dl = x; }); u('assets').then(x => { caps.assets = x; }); u('mcp').then(x => { caps.mcp = x; });
   const db = await u('db'); if (!db) { proyectos = locales(); return; } caps.db = db; let primera = true;
-  db.collection('proyectos').onSnapshot(s => { proyectos = s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => b.t - a.t); if (primera && !(s.metadata?.fromCache && !s.docs.length)) { primera = false; let u0; try { u0 = localStorage.getItem(LS + 'ultimo'); } catch { } const p = proyectos.find(p => p.id === u0) || proyectos[0]; if (p && !pid && !hist.length && !recuperado) try { abrir(JSON.parse(p.json), p.id); est('Guardado'); } catch { } } if (dlg.open && $('#y-nuevo')) dlgProyectos(); }, () => aviso('No se pudieron leer los proyectos guardados.'));
+  db.collection('proyectos').onSnapshot(s => { proyectos = s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => b.t - a.t); if (primera && !(s.metadata?.fromCache && !s.docs.length)) { primera = false; let u0; try { u0 = localStorage.getItem(LS + 'ultimo'); } catch { } const p = proyectos.find(p => p.id === u0) || proyectos[0]; if (p && !pid && !hist.length && !recuperado) try { abrir(JSON.parse(p.json), p.id); vT = p.t; est('Guardado'); } catch { } } alDia(); if (dlg.open && $('#y-nuevo')) dlgProyectos(); }, () => aviso('No se pudieron leer los proyectos guardados.'));
   db.collection('ajustes').onSnapshot(async s => { const l = s.docs.map(d => d.data()); for (const a of l) aplicarAjuste(a); if (l.length) { recalcular(); if ((await Promise.all(l.map(mallaDe))).some(Boolean)) pintarSuave(); } }, () => { });
 }
 let recuperado = false;
 function start(d = {}) {
-  if (d.P) { recuperado = true; P = d.P; pid = d.pid; op = { ...op, ...d.op }; tab = d.tab || tab; } else P = ej(); P.bom ||= []; recalcular(); visor().then(oficiales); nube();
+  if (d.P) { recuperado = true; P = d.P; pid = d.pid; vT = d.vT || 0; op = { ...op, ...d.op }; tab = d.tab || tab; } else P = ej(); P.bom ||= []; recalcular(); if (d.sucio) guardar(); visor().then(oficiales); nube();
   fetch('privado/rotulo.xml').then(r => r.ok ? r.text() : '').then(x => { T = leerRotulo(x); hojas = null; if (T && tab === 'plano') pintarPlano(); }).catch(() => { });
 }
-const hot = window.claude?.hot; hot?.snapshot?.(() => ({ P, pid, op, tab })); if (hot?.ready) hot.ready(start); else start(hot?.data ?? {});
+const hot = window.claude?.hot; hot?.snapshot?.(() => ({ P, pid, op, tab, vT, sucio: !!tG || escribiendo })); if (hot?.ready) hot.ready(start); else start(hot?.data ?? {});

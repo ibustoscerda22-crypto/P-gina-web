@@ -54,6 +54,12 @@ console.log('materiales', M.length, 'cables', L.length, 'lleno', [...R.lleno.val
   const it = { id: 'nn', ref: x.id, tag: 'SP-09', x: 655, y, o: { In: 630 } }; P.items.push(it); const v = () => revisar(P, cat, analizar(P, cat), rutear(P, cat)).filter(v => /queda encima/.test(v.msg)); assert.equal(v().length, 1);
   assert.deepEqual(hacerEspacio(P, cat, it.x, y, x, id), []); assert.equal(v().length, 0); assert(P.items.every(i => !i.rail || P.rails.some(r => r.id === i.rail)));
 }
+// el repartidor lleva tapa: todos sus cables entran y salen por abajo
+{
+  const P = ejemplo(cat), R = rutear(P, cat), r = P.items.find(i => i.tag === 'RP-01'), y = P.rails.find(x => x.id === r.rail).y, c = cat.get(r.ref), T = localTerms(c); assert(T.every(t => t.s === -1 && t.v[1] < 0 && Math.abs(t.x) < c.w / 2 - 6)); assert.equal(new Set(T.map(t => t.x + '|' + t.y)).size, T.length); let n = 0;
+  for (const w of P.wires) for (const [k, q] of [[w.a, 0], [w.b, 1]]) if (k.startsWith(r.id + '|')) { const p = R.rutas.get(w.id).pts, l = q ? [...p].reverse() : p, y0 = l[0][1]; n++; assert(l.slice(0, 3).every((a, i) => !i || a[1] < l[i - 1][1]), k); assert(l[2][1] < y - c.h / 2, k + ' no sale por abajo ' + y0); }
+  assert.equal(n, 14);
+}
 // cambio de equipo en su lugar y diferenciales según RIC
 {
   const P = ejemplo(cat), t = g => P.items.find(i => i.tag === g), v = () => { const A = analizar(P, cat); return revisar(P, cat, A, rutear(P, cat)); }, hay = r => v().some(x => r.test(x.msg));

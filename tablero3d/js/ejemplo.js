@@ -20,10 +20,10 @@ export function ejemplo(cat) {
   const F3 = [['1', 'L1'], ['3', 'L2'], ['5', 'L3']];
   ['l1', 'l2', 'l3', 'n'].forEach((l, i) => w('X-001', l, 'TM-00', String(2 * i + 1), 16));
   ['L1', 'L2', 'L3', 'N'].forEach((l, i) => { w('TM-00', String(2 * i + 2), 'ID-00', ['1', '3', '5', 'N'][i], 16); w('ID-00', ['2', '4', '6', "N'"][i], 'RP-01', l, 16); }); // general de 300 mA selectivo: deja actuar primero al de 30 mA
-  F3.forEach(([t], i) => { w('RP-01', `${i + 1}1`, 'TM-01', t, 16); w('RP-01', `${i + 1}2`, 'TM-02', t, 16); });
+  F3.forEach(([t], i) => { w('RP-01', `${i + 1}${1 + i}`, 'TM-01', t, 16); w('RP-01', `${i + 1}${5 + i}`, 'TM-02', t, 16); });
   F3.forEach(([t, l], i) => { w('TM-01', String(2 * i + 2), 'ID-02', t, 4); w('ID-02', String(2 * i + 2), 'EQ-01', l, 4); }); // cada circuito con su diferencial de 30 mA
   F3.forEach(([t], i) => { w('TM-02', String(2 * i + 2), 'ID-03', t, 1.5); w('ID-03', String(2 * i + 2), 'SK-01', t, 1.5); w('SK-01', String(2 * i + 2), 'SK-02', t, 1.5); w('SK-02', String(2 * i + 2), 'M-01', 'UVW'[i], 1.5, 'puntera', 'ojo'); });
-  w('RP-01', '13', 'TM-03', '1', 16); w('RP-01', '41', 'TM-03', '3', 16); w('RP-01', '23', 'TM-04', '1', 16); w('RP-01', '42', 'TM-04', '3', 16);
+  w('RP-01', '19', 'TM-03', '1', 16); w('RP-01', '410', 'TM-03', '3', 16); w('RP-01', '212', 'TM-04', '1', 16); w('RP-01', '413', 'TM-04', '3', 16);
   w('TM-03', '2', 'PS-01', 'L', 1.5); w('TM-03', '4', 'PS-01', 'N', 1.5); w('TM-04', '2', 'ID-01', '1', 2.5); w('TM-04', '4', 'ID-01', 'N', 2.5); w('ID-01', '2', 'TC-01', 'L', 2.5); w('ID-01', "N'", 'TC-01', 'N', 2.5); // el enchufe lleva su automático y su diferencial
   w('X-001', 'pe', 'X-002:17', 'a', 4); T['X-002:18'].pte = T['X-002:17'].id;
   w('X-002:17', 'a', 'PS-01', 'PE', 1.5); w('X-002:18', 'a', 'TC-01', 'PE', 2.5); w('X-002:17', 'b', 'EQ-01', 'PE', 4); w('X-002:18', 'b', 'M-01', 'PE', 1.5, 'puntera', 'ojo'); w('X-002:18', 'a', 'PLC-01', 'PE', 1.5); w('X-002:18', 'b', 'HMI-01', 'PE', 1.5);
