@@ -1,5 +1,5 @@
 // Proyecto de ejemplo genérico. Sirve para mostrar la app; no es un diseño aprobado.
-import { analizar, cambiarEquipo, colorDe, encajar, estructura, K } from './electrico.js';
+import { analizar, cambiarEquipo, colorDe, encajar, estructura, K, porBornera } from './electrico.js';
 
 export function vacio(w = 600, h = 600, d = 250) { return { v: 1, name: 'Tablero nuevo', rot: { cliente: '', proyecto: '', plano: '', autor: '', rev: '0' }, enc: { w, h, d }, temp: 40, items: [], wires: [], ...estructura(w, h, d) }; }
 
@@ -39,6 +39,7 @@ export function ejemplo(cat) {
   w('X-002:11', 'b', 'EV-01', '1', 0.75); w('X-002:12', 'b', 'EV-02', '1', 0.75); w('X-002:7', 'b', 'EV-01', '2', 0.75); w('X-002:7', 'b', 'EV-02', '2', 0.75); w('X-002:13', 'b', 'TS-01', 'VE', 0.75); w('X-002:14', 'b', 'TS-01', 'RO', 0.75); w('X-002:8', 'b', 'TS-01', '0V', 0.75);
   w('X-002:1', 'a', 'S-01', '13', 0.75); w('S-01', '14', 'PLC-01', 'DI2', 0.75); w('PLC-01', 'DO4', 'H-01', 'X1', 0.75); w('X-002:8', 'a', 'H-01', 'X2', 0.75);
   cambiarEquipo(P, cat, T['TM-00'], 'nsx250_4', p => p + 'e' + (++n), { In: 50 }).tag = 'TM-00'; // interruptor general de caja moldeada
+  porBornera(P, cat, p => p + 'e' + (++n)); // la fuerza hacia terreno sale por su bornera
   pintar(P, cat); return P;
 }
 export function pintar(P, cat, solo) { const A = analizar(P, cat); for (const w of P.wires) if (!solo || solo.has(w.id)) { const n = A.netOf(w.a); if (n) w.color = colorDe(n.pot); } return A; }

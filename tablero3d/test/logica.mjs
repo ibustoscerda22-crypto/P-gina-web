@@ -60,6 +60,17 @@ console.log('materiales', M.length, 'cables', L.length, 'lleno', [...R.lleno.val
   for (const w of P.wires) for (const [k, q] of [[w.a, 0], [w.b, 1]]) if (k.startsWith(r.id + '|')) { const p = R.rutas.get(w.id).pts, l = q ? [...p].reverse() : p, y0 = l[0][1]; n++; assert(l.slice(0, 3).every((a, i) => !i || a[1] < l[i - 1][1]), k); assert(l[2][1] < y - c.h / 2, k + ' no sale por abajo ' + y0); }
   assert.equal(n, 14);
 }
+// lo que va a terreno pasa por bornera, sin cambiar redes ni marcas
+{
+  const { sinBornera, porBornera } = await import('../js/electrico.js'), P = ejemplo(cat); assert.equal(sinBornera(P, cat).length, 0);
+  const t = P.items.filter(i => i.tag === 'X-003'); assert.equal(t.length, 6); assert.deepEqual(t.map(i => i.pos), [1, 2, 3, 4, 5, 6]); assert.equal(porBornera(P, cat, () => 'zz').puestos.length, 0);
+  const r = P.rails.reduce((a, b) => a.y < b.y ? a : b); assert(t.every(i => i.rail === r.id));
+  const l = P.items.filter(i => i.rail === r.id).sort((a, b) => a.x - b.x); l.forEach((i, k) => { if (k) assert(i.x - cat.get(i.ref).w / 2 >= l[k - 1].x + cat.get(l[k - 1].ref).w / 2 - .02); }); assert.equal(l.at(-1).ref, 'tope');
+  const tm = P.items.find(i => i.tag === 'TM-01'), se = P.items.find(i => i.tag === 'SE-01'), m = P.items.find(i => i.tag === 'M-01'), pl = P.items.find(i => i.tag === 'PLC-01'); let n = 0; const nid = p => p + 'q' + (++n);
+  P.wires.push({ id: 'd1', a: m.id + '|U', b: tm.id + '|2', mm: 4, fa: 'ojo', fb: 'puntera' }, { id: 'd2', a: pl.id + '|DI5', b: se.id + '|4', mm: .5, fa: 'puntera', fb: 'puntera' });
+  assert(revisar(P, cat, analizar(P, cat), rutear(P, cat)).some(v => /directo de TM-01/.test(v.msg))); const q = porBornera(P, cat, nid); assert.equal(q.puestos.length, 2); assert.deepEqual(q.puestos.map(i => i.tag + ':' + i.pos), ['X-003:7', 'X-002:19']);
+  const N = analizar(P, cat); assert.equal(N.netOf(m.id + '|U'), N.netOf(tm.id + '|2')); const d = P.wires.find(w => w.id === 'd1'), h = P.wires.find(w => w.b === m.id + '|U' && w.id !== 'd1' && w.fb === 'ojo' && w.a.startsWith(q.puestos[0].id)); assert.equal(d.a, tm.id + '|2'); assert(h); assert.equal(d.fb, 'puntera');
+}
 // cambio de equipo en su lugar y diferenciales según RIC
 {
   const P = ejemplo(cat), t = g => P.items.find(i => i.tag === g), v = () => { const A = analizar(P, cat); return revisar(P, cat, A, rutear(P, cat)); }, hay = r => v().some(x => r.test(x.msg));

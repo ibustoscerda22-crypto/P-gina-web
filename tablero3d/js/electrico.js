@@ -231,6 +231,41 @@ export function hacerEspacio(P, cat, x, y, c, nid, m = 25) {
   }
   return [];
 }
+/* lo que va a terreno sale por bornes: cables que unen un equipo de terreno con uno del tablero sin pasar por una bornera */
+const SALIDA = ['borne', 'fusb', 'acom', 'barra'];
+export function sinBornera(P, cat) {
+  const m = new Map(P.items.map(i => [i.id, i])), q = k => cat.get(m.get(unK(k)[0])?.ref);
+  return P.wires.filter(w => { const a = q(w.a), b = q(w.b); return a && b && (a.mount === 'field') !== (b.mount === 'field') && !SALIDA.includes((a.mount === 'field' ? b : a).kind); });
+}
+/* corta cada uno de esos cables e intercala un borne de paso al final del tablero (riel de más abajo). Fuerza y mando van en tiras separadas. Devuelve los bornes puestos y cuántos cables no cupieron */
+export function porBornera(P, cat, nid, solo) {
+  const L = sinBornera(P, cat).filter(w => !solo || solo.has(w.id)), puestos = []; let faltan = 0; if (!L.length) return { puestos, faltan };
+  const it = k => P.items.find(i => i.id === unK(k)[0]), campo = k => cat.get(it(k).ref).mount === 'field', A = analizar(P, cat), DC = ['+24', '0V', 'S', 'ASi+', 'ASi-'], esBorne = i => cat.get(i.ref)?.kind === 'borne';
+  const clase = p => p === 'PE' ? 'PE' : !p || DC.includes(p) ? 'mando' : 'fuerza', an = i => cat.get(i.ref).w, rieles = [...P.rails].sort((a, b) => a.y - b.y), nueva = {};
+  const tiraDe = cl => { // la tira que ya lleva a terreno ese tipo de cable
+    if (nueva[cl]) return nueva[cl]; const v = P.wires.flatMap(w => [[w.a, w.b], [w.b, w.a]]).find(([x, y]) => it(x) && it(y) && esBorne(it(x)) && campo(y) && clase(A.netOf(x)?.pot) === cl); if (v) return nueva[cl] = it(v[0]).tag;
+    return nueva[cl] = cl === 'PE' ? tiraDe('fuerza') : nuevoTag(P, cat, cat.get('borne25'));
+  };
+  for (const w of L) {
+    const n = A.netOf(w.a), pe = n?.pot === 'PE', ref = w.mm > 4 || (n?.prot || 0) > 24 && !pe ? 'borne10' : pe ? 'bornePE' : n?.pot === 'N' ? 'borneN' : 'borne25', c = cat.get(ref); if (w.mm > c.maxmm) { faltan++; continue; }
+    const tag = tiraDe(clase(n?.pot)), tira = P.items.filter(i => i.tag === tag && esBorne(i)).sort((a, b) => a.pos - b.pos), u = tira.at(-1); let rail, x = null;
+    for (const r of u ? [P.rails.find(r => r.id === u.rail), ...rieles.filter(r => r.id !== u.rail)] : rieles) {
+      if (!r) continue; const en = P.items.filter(i => i.rail === r.id && cat.get(i.ref)).sort((a, b) => a.x - b.x), z = u?.rail === r.id ? u : en.at(-1), ini = z ? z.x + an(z) / 2 : r.x, sig = z && en[en.indexOf(z) + 1], tope = sig && cat.get(sig.ref).kind === 'tope' && sig.x - an(sig) / 2 < ini + 2 ? sig : null;
+      if (!z) { x = encajar(P, cat, r, c.w, r.x + c.w / 2); } else {
+        const lim = en[en.indexOf(tope || z) + 1], fin = lim ? lim.x - an(lim) / 2 : r.x + r.len; // el tope que cierra la tira se corre para dejar sitio
+        if (ini + c.w + (tope ? an(tope) : 0) <= fin + .01) { x = ini + c.w / 2; if (tope) tope.x = Math.max(tope.x, ini + c.w + an(tope) / 2); }
+      }
+      if (x !== null) { rail = r; break; }
+    }
+    if (!rail) { faltan++; continue; }
+    const b = { id: nid('i'), ref, tag, o: { ...(c.def || {}) }, rail: rail.id, x, pos: (u?.pos || 0) + 1 }; P.items.push(b); puestos.push(b);
+    const l = campo(w.b) ? 'b' : 'a', f = 'f' + l, dentro = c.ojo ? 'ojo' : 'puntera', s = { ...w, id: nid('w') }; s.a = K(b.id, 'b'); s.b = w[l]; s.fa = dentro; s.fb = w[f]; if (l === 'a') { w.a = w.b; w.fa = w.fb; } w.b = K(b.id, 'a'); w.fb = dentro; P.wires.push(s);
+  }
+  const ult = puestos.at(-1); if (ult) { // cierra la tira con su tope si quedó abierta
+    const c = cat.get('tope'), r = P.rails.find(r => r.id === ult.rail), en = P.items.filter(i => i.rail === r.id && cat.get(i.ref) && i.x > ult.x); if (!en.length) { const x = encajar(P, cat, r, c.w, ult.x + an(ult) / 2 + c.w / 2); if (x !== null && x > ult.x) P.items.push({ id: nid('i'), ref: 'tope', tag: '', o: {}, rail: r.id, x }); }
+  }
+  return { puestos, faltan };
+}
 /* reemplaza un equipo por otro en el mismo lugar y conserva sus cables: pasan al borne del mismo nombre o al de la misma posición */
 export function cambiarEquipo(P, cat, it, ref, nid, o = {}) {
   const a = cat.get(it.ref), c = cat.get(ref), n = { ...it, ref, o: { ...(c.def || {}), ...o } }, val = c.opts?.In, In = o.In ?? it.o?.In; delete n.cod; delete n.rail; delete n.y;
@@ -288,6 +323,9 @@ export function revisar(P, cat, A, R) {
   for (const [t, l] of usadas) if (l.length > 1 && l.some(n => n.wires.some(w => w.num))) e(1, `La marca ${t} se repite en ${l.length} puntos que no están unidos: ${l.slice(0, 3).map(n => { const [i, b] = unK(n.wires[0].a); return `${nom(i)}:${b.trim()}`; }).join(', ')}.`, { t: 'wire', id: l[1].wires[0].id });
   // diferenciales según los pliegos RIC de la SEC
   for (const d of A.items) if (A.C(d).pol === 'sec') { const p = primeras(d), I = +d.o?.In; if (p.length === 1 && corriente(A.C(p[0]), p[0].o) > I) e(1, `${nomItem(d)} es de ${I} A y ${nomItem(p[0])}, que lo sigue, es de ${corriente(A.C(p[0]), p[0].o)} A.`, { t: 'item', id: d.id }); }
+  // lo que va a terreno sale por bornera
+  { const g = new Map(); for (const w of sinBornera(P, cat)) { const [d, c] = [w.a, w.b].map(k => A.byId.get(unK(k)[0])).sort((x, y) => (A.C(x).mount === 'field') - (A.C(y).mount === 'field')), k = d.id + '|' + c.id; if (!g.has(k)) g.set(k, { d, c, w, n: 0 }); g.get(k).n++; }
+    for (const { d, c, w, n } of g.values()) e(1, `${n === 1 ? 'Un cable sale' : `${n} cables salen`} directo de ${nomItem(d)} a ${nomItem(c)} en terreno. Debe${n === 1 ? '' : 'n'} pasar por una bornera al final del tablero.`, { t: 'wire', id: w.id }); }
   // el polo N de un equipo tetrapolar es para el neutro
   for (const i of A.items) if (A.C(i).power && A.C(i).top.includes('N')) {
     const m = A.C(i).top.filter(t => { const p = A.netOf(K(i.id, t))?.pot; return t === 'N' ? /^L\d/.test(p || '') : p === 'N'; }); if (m.length) e(1, `${nomItem(i)} tiene cruzado el neutro: ${m.map(t => `por ${t} entra ${POTNOM[A.netOf(K(i.id, t)).pot].toLowerCase()}`).join(' y ')}. El neutro va en el polo N.`, { t: 'item', id: i.id });
