@@ -8,7 +8,7 @@ export function ejemplo(cat) {
   let n = 0; const T = {};
   const put = (ref, tag, r, o = {}, ex = {}) => { const c = cat.get(ref), rail = P.rails[r]; const it = { id: 'i' + (++n), ref, tag, o: { ...(c.def || {}), ...o }, ...ex }; if (c.mount === 'din') { it.rail = rail.id; it.x = encajar(P, cat, rail, c.w, rail.x + (ex.gap || 0)); if (ex.gap) it.x = encajar(P, cat, rail, c.w, ex.gap); delete it.gap; } P.items.push(it); T[ex.pos ? tag + ':' + ex.pos : tag] = it; return it; };
   put('tope', '', 0); put('sec4', 'SP-01', 0, { In: 40 }); put('rcd4', 'ID-00', 0, { In: 40, sens: '300 mA S' }); put('rep4', 'RP-01', 0); put('mcb3', 'TM-01', 0, { In: 20 }); put('mcb3', 'TM-02', 0, { In: 10 }); put('rcd4', 'ID-01', 0, { In: 40, sens: '30 mA' }); put('mcb2', 'TM-03', 0, { In: 10 }); put('mcb2', 'TM-04', 0, { In: 10 }); put('tope', '', 0, {}, { gap: 9999 });
-  put('tope', '', 1); put('ps10', 'PS-01', 1); for (let i = 1; i <= 6; i++) put('fusb', `F-0${i}`, 1, { In: i === 1 ? 4 : 2 }); put('ptfix', 'PTFX-001', 1, { color: 'rojo' }); put('ptfix', 'PTFX-002', 1, { color: 'azul' }); put('psr', 'RS-01', 1); put('contS', 'SK-01', 1); put('contS', 'SK-02', 1); put('ench', 'TC-01', 1); put('sw8', 'SW-01', 1);
+  put('tope', '', 1); put('ps10', 'PS-01', 1); for (let i = 1; i <= 6; i++) put('fusb', `F-0${i}`, 1, { In: i === 1 ? 4 : 2 }); put('ptfix', 'PTFX-001', 1, { color: 'rojo' }); put('ptfix', 'PTFX-002', 1, { color: 'azul' }); put('psr', 'RS-01', 1); put('contS', 'SK-01', 1); put('contS', 'SK-02', 1); put('ench', 'TC-01', 1); put('sw8', 'SW-01', 1); put('rcd4', 'ID-02', 1, { In: 25, sens: '30 mA' }); put('rcd4', 'ID-03', 1, { In: 25, sens: '30 mA' });
   put('tope', '', 2); put('plc', 'PLC-01', 2); put('io16', 'IO-01', 2); for (let i = 1; i <= 4; i++) put('rele6', `RL-0${i}`, 2);
   put('acom', 'X-001', 3); put('tope', '', 3);
   const X = (ref, pos, o) => put(ref, 'X-002', 3, o, { pos });
@@ -20,8 +20,8 @@ export function ejemplo(cat) {
   const F3 = [['1', 'L1'], ['3', 'L2'], ['5', 'L3']];
   ['l1', 'l2', 'l3', 'n'].forEach((l, i) => w('X-001', l, 'SP-01', String(2 * i + 1), 10)); ['L1', 'L2', 'L3', 'N'].forEach((l, i) => { w('SP-01', String(2 * i + 2), 'ID-00', ['1', '3', '5', 'N'][i], 10); w('ID-00', ['2', '4', '6', "N'"][i], 'RP-01', l, 10); }); // general de 300 mA selectivo: deja actuar primero al de 30 mA
   F3.forEach(([t], i) => { w('RP-01', `${i + 1}1`, 'TM-01', t, 10); w('RP-01', `${i + 1}2`, 'TM-02', t, 10); w('RP-01', `${i + 1}3`, 'ID-01', t, 10); }); w('RP-01', '43', 'ID-01', 'N', 10);
-  F3.forEach(([t, l], i) => w('TM-01', String(2 * i + 2), 'EQ-01', l, 4, 'puntera', 'puntera'));
-  F3.forEach(([t], i) => { w('TM-02', String(2 * i + 2), 'SK-01', t, 1.5); w('SK-01', String(2 * i + 2), 'SK-02', t, 1.5); w('SK-02', String(2 * i + 2), 'M-01', 'UVW'[i], 1.5, 'puntera', 'ojo'); });
+  F3.forEach(([t, l], i) => { w('TM-01', String(2 * i + 2), 'ID-02', t, 4); w('ID-02', String(2 * i + 2), 'EQ-01', l, 4); }); // cada circuito con su diferencial de 30 mA
+  F3.forEach(([t], i) => { w('TM-02', String(2 * i + 2), 'ID-03', t, 1.5); w('ID-03', String(2 * i + 2), 'SK-01', t, 1.5); w('SK-01', String(2 * i + 2), 'SK-02', t, 1.5); w('SK-02', String(2 * i + 2), 'M-01', 'UVW'[i], 1.5, 'puntera', 'ojo'); });
   w('ID-01', '2', 'TM-03', '1', 10); w('ID-01', "N'", 'TM-03', '3', 10); w('ID-01', '4', 'TM-04', '1', 10); w('ID-01', "N'", 'TM-04', '3', 10);
   w('TM-03', '2', 'PS-01', 'L', 1.5); w('TM-03', '4', 'PS-01', 'N', 1.5); w('TM-04', '2', 'TC-01', 'L', 1.5); w('TM-04', '4', 'TC-01', 'N', 1.5);
   w('X-001', 'pe', 'X-002:17', 'a', 4); T['X-002:18'].pte = T['X-002:17'].id;

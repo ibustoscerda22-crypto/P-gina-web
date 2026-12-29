@@ -135,6 +135,7 @@ export function codigo(c, o = {}) {
     if (c.na) return 'LV' + ({ 100: 429629, 160: 430629, 250: 431629 }[I] + (q ? 10 : 0));
     return 'LV' + ({ 100: 429630, 80: 429631, 63: 429632, 50: 429633, 40: 429634, 32: 429635, 25: 429636, 16: 429637, 160: 430630, 125: 430631, 250: 431630, 200: 431631 }[I] + (q ? 20 : 0));
   }
+  if (c.id === 'rcd4' && o.sens === '30 mA') return { 'A25': 'A9R21425', 'A40': 'A9R21440', 'A63': 'A9R21463' }[o.tipo + o.In] || '';
   if (c.id === 'rcd4' && o.sens === '300 mA S') return { 'AC40': 'A9R15440', 'A40': 'A9R25440', 'A63': 'A9R25463', 'A-SI40': 'A9R35440', 'A-SI63': 'A9R35463' }[o.tipo + o.In] || '';
   if (c.id === 'gmot') return { 1: 'GV2ME05', 1.6: 'GV2ME06', 2.5: 'GV2ME07', 4: 'GV2ME08', 6.3: 'GV2ME10', 10: 'GV2ME14', 14: 'GV2ME16', 18: 'GV2ME20', 25: 'GV2ME22', 32: 'GV2ME32' }[o.In] || '';
   if (c.kind === 'sec' && c.brand) { const b = { 40: 28900, 63: 28902, 80: 28904 }[o.In]; return b ? String(b + c.poles - 3 + (o.color === 'negro' ? 0 : 16)) : ''; }

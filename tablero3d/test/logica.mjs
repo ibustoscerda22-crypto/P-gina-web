@@ -59,6 +59,7 @@ console.log('materiales', M.length, 'cables', L.length, 'lleno', [...R.lleno.val
   const P = ejemplo(cat), t = g => P.items.find(i => i.tag === g), v = () => { const A = analizar(P, cat); return revisar(P, cat, A, rutear(P, cat)); }, hay = r => v().some(x => r.test(x.msg));
   assert.deepEqual([t('TM-00').ref, t('TM-00').o.In, t('ID-00').o.sens], ['nsx250_4', 40, '300 mA S']); assert.equal(codigo(cat.get('rcd4'), t('ID-00').o), 'A9R25440'); assert.deepEqual(v(), []);
   assert(P.items.every(i => !i.rail || P.rails.some(r => r.id === i.rail && i.x - cat.get(i.ref).w / 2 >= r.x - .5 && i.x + cat.get(i.ref).w / 2 <= r.x + r.len + .5)));
+  assert.equal(codigo(cat.get('rcd4'), t('ID-02').o), 'A9R21425'); for (const [r, d] of [['ID-02', 'TM-01'], ['ID-03', 'TM-02']]) assert(P.wires.filter(w => w.a.startsWith(t(d).id + '|') && w.b.startsWith(t(r).id + '|')).length === 3); // los circuitos de fuerza también llevan 30 mA
   const g = t('ID-00'); g.o.sens = '300 mA'; assert(hay(/en serie.*8\.7\.7\.7/)); g.o.sens = '300 mA S'; g.o.In = 25; assert(hay(/6\.2\.6/)); g.o.In = 40; t('ID-01').o.tipo = 'AC'; assert(hay(/7\.8\.3/)); t('ID-01').o.tipo = 'A';
   const n = P.wires.length; let k = 0; const s = cambiarEquipo(P, cat, t('TM-00'), 'nsxna250_4', () => 'q' + ++k); assert(s && s.tag.startsWith('SP') && s.o.In === 100); assert.equal(P.wires.length, n); assert(cambiarEquipo(P, cat, t('TM-01'), 'gmot', () => 'q' + ++k).o.In === 25); assert.equal(P.wires.length, n);
 }
