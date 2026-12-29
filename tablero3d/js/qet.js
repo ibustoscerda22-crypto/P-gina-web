@@ -4,15 +4,15 @@ import { COL } from './catalogo.js';
 import { unK } from './electrico.js';
 import { valores } from './rotulo.js';
 
-const E = 3, x = s => String(s ?? '').replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g, '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' }[c]));
+export const E = 3, x = s => String(s ?? '').replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g, '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' }[c]));
 const n = v => +v.toFixed(1), sn = v => Math.round(v / 10) * 10, fx = v => 20 + (v - X0) * E, fy = v => 20 + (v - Y0) * E;
-const uid = () => { const b = crypto.getRandomValues(new Uint8Array(16)); b[6] = b[6] & 15 | 64; b[8] = b[8] & 63 | 128; const h = [...b].map(v => v.toString(16).padStart(2, '0')).join(''); return `{${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}}`; };
-const font = (pt, b) => `Arial,${pt},-1,5,${b ? 75 : 50},0,0,0,0,0,Normal`, PT = .75, ancho = (s, px) => String(s).length * px * .52;
+export const uid = () => { const b = crypto.getRandomValues(new Uint8Array(16)); b[6] = b[6] & 15 | 64; b[8] = b[8] & 63 | 128; const h = [...b].map(v => v.toString(16).padStart(2, '0')).join(''); return `{${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}}`; };
+export const font = (pt, b) => `Arial,${pt},-1,5,${b ? 75 : 50},0,0,0,0,0,Normal`, PT = .75, ancho = (s, px) => String(s).length * px * .52;
 const NOMC = { '#000': 'black', '#ffffff': 'white', '#fff': 'white' };
-const est = (p, w) => `line-style:${p.d ? 'dashed' : 'normal'};line-weight:${w >= .5 ? 'hight' : 'normal'};filling:${p.f ? (NOMC[p.f] || (p.t === 'p' ? 'black' : 'white')) : 'none'};color:black`;
-const lin = (a, b, c, d, s) => `<line x1="${n(a)}" y1="${n(b)}" x2="${n(c)}" y2="${n(d)}" antialias="false" end1="none" end2="none" length1="1.5" length2="1.5" style="${s}"/>`;
+export const est = (p, w) => `line-style:${p.d ? 'dashed' : 'normal'};line-weight:${w >= .5 ? 'hight' : 'normal'};filling:${p.f ? (NOMC[p.f] || (p.t === 'p' ? 'black' : 'white')) : 'none'};color:black`;
+export const lin = (a, b, c, d, s) => `<line x1="${n(a)}" y1="${n(b)}" x2="${n(c)}" y2="${n(d)}" antialias="false" end1="none" end2="none" length1="1.5" length2="1.5" style="${s}"/>`;
 
-function definicion(nombre, prims, terms, bb, tipo = 'simple', extra = '') {
+export function definicion(nombre, prims, terms, bb, tipo = 'simple', extra = '') {
   const m = 4, w = Math.ceil((bb[2] - bb[0] + 2 * m) / 10) * 10, h = Math.ceil((bb[3] - bb[1] + 2 * m) / 10) * 10;
   return `<definition type="element" version="0.90" link_type="${tipo}" width="${w}" height="${h}" hotspot_x="${Math.ceil(-bb[0] + m)}" hotspot_y="${Math.ceil(-bb[1] + m)}" orientation="dyyy"><uuid uuid="${uid()}"/><names><name lang="es">${x(nombre)}</name></names><elementInformations/><informations>Generado por el diseñador de tableros</informations><description>${prims}${extra}${terms.map(t => `<terminal x="${n(t.x)}" y="${n(t.y)}" orientation="${t.o}" type="Generic" name="${x(t.n)}" uuid="${uid()}"/>`).join('')}</description></definition>`;
 }
@@ -27,12 +27,12 @@ function primsQ(p, X, Y, ky) {
     default: return '';
   }
 }
-function textoLibre(p) {
+export function textoLibre(p) {
   const px = p.h * 1.25 * E, pt = Math.max(4, Math.round(px * PT)), w = ancho(p.s, px), k = p.a === 'm' ? .5 : p.a === 'f' ? 1 : 0, X = fx(p.x), Y = fy(p.y), as = px * .92;
   const [a, b, r] = p.rot ? [X - as - 4, Y + w * k + 4, 270] : [X - w * k - 4, Y - as - 4, 0];
   return `<input x="${n(a)}" y="${n(b)}" z="5" rotation="${r}" color="${p.c === '#000' ? '#000000' : p.c.length === 4 ? '#' + [...p.c.slice(1)].map(c => c + c).join('') : p.c}" font="${font(pt, p.b)}" text="${x(p.s)}"/>`;
 }
-function formaLibre(p) {
+export function formaLibre(p) {
   const f = (t, a, b, c, d, bg, col = '#000000', dash) => `<shape type="${t}" x1="${n(a)}" y1="${n(b)}" x2="${n(c)}" y2="${n(d)}" z="0" closed="0" is_movable="1" rx="0" ry="0"><pen color="${col}" style="${dash ? 'DashLine' : 'SolidLine'}" widthF="${(p.w || p.lw || .2) >= .5 && p.t !== 'r' || p.lw >= .5 ? 2 : 1}"/><brush color="${bg || '#000000'}" style="${bg ? 'SolidPattern' : 'NoBrush'}"/></shape>`;
   const c = (p.c || '#000').length === 4 ? '#' + [...(p.c || '#000').slice(1)].map(c => c + c).join('') : p.c;
   if (p.t === 'l') return f('Line', fx(p.x1), fy(p.y1), fx(p.x2), fy(p.y2), null, c, p.d);

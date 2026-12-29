@@ -57,7 +57,7 @@ export function leerBOM(hojas) { // hojas: [{name, rows:[[...]]}]
 const num = (t, re) => { const m = t.match(re); return m ? parseFloat(m[1].replace(',', '.')) : null; };
 export function clasificar(txt) {
   const t = ' ' + sinT(txt) + ' ', no = { ref: null, o: null }, r = (ref, o = null) => ({ ref, o });
-  const cod = [[/2903148/, 'ps5'], [/2903149/, 'ps10'], [/2903151/, 'ps20'], [/2903155/, 'ps20t'], [/bw4219/, 'psasi'], [/bwu2539|bwu2548/, 'bwu2539'], [/bwu3866|bwu3849|bwu2700/, 'gwasi'], [/psr-mc40|2700570/, 'psr'], [/xpsuaf/, 'xpsuaf'], [/100s-c09/, 'contS'], [/2202-1611/, 'fusb'], [/2202-1201/, 'borne25'], [/2202-1204/, 'borneN'], [/2202-1207/, 'bornePE'], [/857-724/, 'ssr'], [/25b-/, 'pf525'], [/ptfix/, 'ptfix'], [/2702324/, 'sw8'], [/1085255/, 'sw16'], [/e80am/, 'ench'], [/0804026|eo-cf\/ut\/led/, 'enchph'], [/lc1d09/, 'cont9'], [/atv320u(04|06|07|11)/, 'vdf1'], [/atv320u(15|22|30|40)/, 'vdf2']].find(([re]) => re.test(t));
+  const cod = [[/2903148/, 'ps5'], [/2903149/, 'ps10'], [/2903151/, 'ps20'], [/2903155/, 'ps20t'], [/bw4219/, 'psasi'], [/bwu2539|bwu2548/, 'bwu2539'], [/bwu3866|bwu3849|bwu2700/, 'gwasi'], [/psr-mc40|2700570/, 'psr'], [/xpsuaf/, 'xpsuaf'], [/100s-c09/, 'contS'], [/2202-1611/, 'fusb'], [/2202-1201/, 'borne25'], [/2202-1204/, 'borneN'], [/2202-1207/, 'bornePE'], [/857-724/, 'ssr'], [/25b-/, 'pf525'], [/ptfix/, 'ptfix'], [/2702324/, 'sw8'], [/1085255/, 'sw16'], [/e80am/, 'ench'], [/804126|804132|\beo-l\//, 'enchph'], [/lc1d09/, 'cont9'], [/atv320u(04|06|07|11)/, 'vdf1'], [/atv320u(15|22|30|40)/, 'vdf2']].find(([re]) => re.test(t));
   const P = num(t, /(\d)\s*(?:p\b|x\s*[bcd]?\s*\d)/) || (/tetrapol/.test(t) ? 4 : /tripol|trifas/.test(t) ? 3 : /bipol/.test(t) ? 2 : /unipol|monopol/.test(t) ? 1 : null);
   const In = num(t, /(?:x|\b)[bcd]?\s*(\d+(?:[.,]\d+)?)\s*a\b/), cv = (t.match(/\b(?:\dx)?([bcd])\s?\d{1,2}\s*a?\b/) || t.match(/curva\s*([bcd])/) || [])[1];
   if (cod) return r(cod[1]);
@@ -74,7 +74,7 @@ export function clasificar(txt) {
   if (/automatico|disyuntor|termomag|circuit breaker|\bmcb\b/.test(t)) return In > 63 ? cm(false, In, P) : r('mcb' + (P || 1), { In: In || 10, curva: (cv || 'c').toUpperCase() });
   if (/repartidor/.test(t)) return r('rep4');
   if (/sobretension|surge|\bdps\b/.test(t)) return r('spd4');
-  if (/enchufe.*phoenix|phoenix.*enchufe/.test(t)) return r('enchph');
+  if (/(enchufe|toma ?corriente).*phoenix|phoenix.*(enchufe|toma ?corriente)/.test(t)) return r('enchph');
   if (/enchufe.*(din|riel)|magic|toma.*riel/.test(t)) return r('ench');
   if (/seguridad.*rele|rele.*seguridad|safety relay/.test(t)) return r('psr');
   if (/estado solido|\bssr\b/.test(t)) return r('ssr');

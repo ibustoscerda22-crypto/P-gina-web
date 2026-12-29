@@ -89,3 +89,20 @@ console.log('materiales', M.length, 'cables', L.length, 'lleno', [...R.lleno.val
   const n = P.wires.length; let k = 0; const s = cambiarEquipo(P, cat, t('TM-00'), 'nsxna250_4', () => 'q' + ++k); assert(s && s.tag.startsWith('SP') && s.o.In === 100); assert.equal(P.wires.length, n); assert(cambiarEquipo(P, cat, t('TM-01'), 'gmot', () => 'q' + ++k).o.In === 25); assert.equal(P.wires.length, n);
 }
 console.log('OK');
+// plano con símbolos de referencia: ningún conductor se pierde, los terminales son únicos y las flechas se enlazan de a dos
+{
+  const { aCompact, leerSimbolos } = await import('../js/compact.js'), { plano } = await import('../js/plano.js');
+  const T = (n, up, dn = up) => [...Array(n)].flatMap((_, i) => [[i * 20, -30, 'n'], [i * 20, 20, 's']]), geo = { mcb1: T(1), mcb2: T(2), mcb3: T(3), mcb4: T(4), rcd2: T(2), rcd4: T(4), rep4: T(4), toma: [[-20, -23, 'n'], [0, -23, 'n'], [20, -23, 'n']], fuente: [[-20, -45, 'n'], [0, -45, 'n'], [20, -45, 'n'], [-10, 5, 's'], [0, 5, 's'], [10, 5, 's'], [20, 5, 's']], motor3: [[-20, -22, 'n'], [0, -23, 'n'], [20, -22, 'n'], [31, 20, 'e']], planta_i: [-40, -20, 0, 20, 40].map(y => [10, y, 'e']), planta_d: [-30, -10, 10, 30, 50].map(y => [-15, y, 'w']), sensor: [[34, 0, 'e'], [0, -30, 'n'], [0, 30, 's']], va: [[-13, 0, 'w']], viene: [[13, 0, 'e']], tierra: [[0, -11, 'n']], final: [[0, -10, 'n']], peligro: [] };
+  for (const k of ['fusible', 'borne', 'pulsador', 'seta', 'lampara', 'valvula', 'led', 'bocina']) geo[k] = T(1);
+  const xml = `<compact>${Object.entries(geo).map(([k, t]) => `<simbolo id="${k}"><definition><description>${t.map(([x, y, o]) => `<terminal x="${x}" y="${y}" orientation="${o}"/>`).join('')}</description></definition></simbolo>`).join('')}</compact>`, S = leerSimbolos(xml); assert.equal(leerSimbolos('<html>'), null);
+  const prueba = P => {
+    const A = analizar(P, cat), q = aCompact(P, cat, A, plano(P, cat, A, rutear(P, cat), '01-01-2026', null), { simbolos: S, fecha: '01-01-2026' }); assert.deepEqual([q.sin, q.equipos], [[], []]); assert(!/NaN|undefined/.test(q.xml));
+    const ids = [...q.xml.matchAll(/<terminal id="(\d+)"/g)].map(m => m[1]), set = new Set(ids); assert.equal(set.size, ids.length); for (const m of q.xml.matchAll(/<conductor terminal1="(\d+)" terminal2="(\d+)"/g)) assert(set.has(m[1]) && set.has(m[2]));
+    const en = new Map([...q.xml.matchAll(/<element type="[^"]*(?:va|viene)\.elmt" uuid="([^"]+)"[\s\S]*?<\/element>/g)].map(m => [m[1], /link_uuid uuid="([^"]+)"/.exec(m[0])?.[1]])); assert(en.size > 40); for (const [a, b] of en) assert.equal(en.get(b), a);
+    return q;
+  };
+  assert(prueba(P).folios.includes('ALIMENTADORES')); // al borrar un contactor el motor queda sin fuerza: se avisa y el plano igual sale completo
+  const Q = structuredClone(P), sk = Q.items.find(i => i.tag === 'SK-02').id; Q.items = Q.items.filter(i => i.id !== sk); Q.wires = Q.wires.filter(w => ![w.a, w.b].some(k => k.startsWith(sk + '|'))); prueba(Q); assert(!revisar(P, cat, A, R).some(v => /no recibe alimentación/.test(v.msg))); assert(revisar(Q, cat, analizar(Q, cat), rutear(Q, cat)).some(v => /M-01 no recibe alimentación/.test(v.msg)));
+  const v = vacio(); aCompact(v, cat, analizar(v, cat), plano(v, cat, analizar(v, cat), rutear(v, cat), '01-01-2026', null), { simbolos: S, fecha: '01-01-2026' });
+  assert.equal(clasificar('Toma corriente 3 polos RIEL DIN EO-L/UT/SH 804132').ref, 'enchph');
+}

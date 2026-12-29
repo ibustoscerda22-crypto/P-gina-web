@@ -104,7 +104,7 @@ export const F = {
   boton(q) { q.o(0, 0, q.w / 2 - .1, '#c8202a', '#7d1016').t('O', 0, 0, 3.4, '#fff', { a: 'center' }); },
   atvd(q) { q.r(0, 0, q.w, q.h, '#14171a', 1.2, '#5a616a').t('rdY', 0, .4, q.h * .72, '#ff4a35', { a: 'center', f: 'monospace', b: 700 }); },
   vdf(q, c) { q.r(0, 0, q.w, q.h, '#2b3036', 2).t(c.brand || 'Variador', 0, q.h / 2 - 5, 4, '#fff', { a: 'center', max: q.w - 6 }).r(0, 2, q.w * .7, q.h * .36, '#14171a', 1).t('0.0', q.w * .28, 2, q.h * .3, '#ff4a35', { a: 'right', f: 'monospace' }); },
-  enchph(q) { q.t('PHŒNIX CONTACT', -20, 0, 2.2, '#23272d', { b: 700 }).t('16A 250V~', 20, 0, 2, '#23272d', { a: 'right' }); },
+  enchph(q) { q.t('PHŒNIX CONTACT', -20, 21.6, 2, '#23272d', { b: 700 }).t('16A 250V~', 20, -22.2, 1.8, '#23272d', { a: 'right' }).t('EO-L/UT/SH', -20, -22.2, 1.8, '#23272d'); },
   ench(q) { q.r(0, 0, q.w, q.h, '#fbfbf9', 2, '#d0d3d6').t('bticino', 0, q.h / 2 - 4, 3.2, '#c96a14', { a: 'center', b: 800 }).t('10/16A 250V~', 0, -q.h / 2 + 3.4, 2, '#666', { a: 'center', b: 500 }); },
   ptfix(q) { q.r(0, 0, q.w, q.h, '#f8f8f6', .3).t('PTFIX 6/18X2,5', 0, -8, 2.3, '#23272d', { a: 'center', rot: 90 }).t('PHŒNIX CONTACT', 0, 13, 1.8, '#23272d', { a: 'center', rot: 90, b: 800 }); },
   rep(q) { q.t('legrand', -q.w / 2 + 6, 40, 5, '#c8202a', { b: 700 }).t('4 004 09   125 A', q.w / 2 - 6, 40, 3.6, '#23272d', { a: 'right', b: 700 });['L1', 'L2', 'L3', 'N'].forEach((t, i) => q.r(-63, 30 - i * 20, 9, 6, '#fff', .6).t(t, -63, 30 - i * 20, 4.4, '#23272d', { a: 'center', b: 800 })); q.p([[57, -42], [67, -42], [62, -33.5]], '#f2c500').t('!', 62, -39, 5, '#15181c', { a: 'center' }); },
