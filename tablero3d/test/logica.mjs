@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { BASE, codigo, enPuerta } from '../js/catalogo.js';
+import { BASE, codigo, corriente, enPuerta, rating } from '../js/catalogo.js';
 import { analizar, rutear, revisar, K, encajar, marcar, marcasSerie, localTerms, seccionPara, estorban, hacerEspacio, cambiarEquipo } from '../js/electrico.js';
 import { ejemplo, vacio } from '../js/ejemplo.js';
 import { materiales, listaCables, punteras, clasificar, leerBOM, listaMarcas } from '../js/bom.js';
@@ -10,7 +10,7 @@ const P = ejemplo(cat); for (const i of P.items) assert(Number.isFinite(i.x), i.
 const A = analizar(P, cat), R = rutear(P, cat), V = revisar(P, cat, A, R);
 const lab = (tag, t) => A.netOf(K(P.items.find(i => i.tag === tag).id, t)).label;
 console.log(lab('TM-00', '1'), lab('TM-00', '2'), lab('TM-01', '2'), lab('PS-01', '+'), lab('F-01', '2'), lab('PS-01', '-'), lab('SK-01', 'A1'), lab('PLC-01', 'DI0'));
-assert.equal(lab('SP-01', '1'), 'R-000'); assert.equal(lab('TM-00', '1'), 'R-001'); assert.equal(lab('TM-00', '2'), 'R-002'); assert.equal(lab('PS-01', '-'), 'F-100'); assert.equal(lab('PS-01', '+'), 'F-101'); assert.equal(A.conf.length, 0);
+assert.equal(lab('TM-00', '1'), 'R-000'); assert.equal(lab('TM-00', '2'), 'R-001'); assert.equal(lab('PS-01', '-'), 'F-100'); assert.equal(lab('PS-01', '+'), 'F-101'); assert.equal(A.conf.length, 0);
 console.log('revisión:', V.length); V.forEach(v => console.log(' ', v.sev, v.msg));
 assert.equal(R.rutas.size, P.wires.length); assert(![...R.rutas.values()].some(r => r.pts.flat().some(v => !Number.isFinite(v))));
 // un corto entre fases debe detectarse
@@ -48,7 +48,7 @@ console.log('materiales', M.length, 'cables', L.length, 'lleno', [...R.lleno.val
   for (const x of cat.values()) if (x.kind === 'cm') { assert.equal(new Set(localTerms(x).map(t => t.x + '|' + t.y)).size, x.poles * 2); for (const I of x.opts.In) { const k = codigo(x, { In: I }), r = clasificar('Interruptor ' + k); assert(/^LV4\d{5}$/.test(k), x.id + I); assert.deepEqual([r.ref, r.o.In], [x.id, I]); } }
   assert.equal(codigo(cat.get('nsxna630_3'), { In: 630 }), 'LV432956'); assert.equal(codigo(cat.get('nsx250_4'), { In: 160 }), 'LV430650');
   c('Automático caja moldeada 3P 250A', 'nsx250_3', 250); c('Compact NSX400F 4P 400A', 'nsx630_4', 400); c('Interruptor seccionador NSX 160 NA 3P', 'nsxna250_3', 160); c('Seccionador 4x40A', 'sec4', 40); c('Seccionador 3P 400A', 'nsxna630_3', 400);
-  { const P = ejemplo(cat), s = P.items.find(i => i.tag === 'TM-00'); s.o.In = 125; const f = () => revisar(P, cat, analizar(P, cat), rutear(P, cat)).filter(v => /el equipo es de 100 A/.test(v.msg)).length; assert(f() > 0); assert(revisar(P, cat, analizar(P, cat), rutear(P, cat)).some(v => /SP-01 es de 100 A y TM-00/.test(v.msg))); for (const w of P.wires) w.mm = 50; assert.equal(f(), 0); }
+  { const P = ejemplo(cat), s = P.items.find(i => i.tag === 'TM-00'); s.o.In = 100; const f = () => revisar(P, cat, analizar(P, cat), rutear(P, cat)).filter(v => /el equipo es de 100 A/.test(v.msg)).length; assert(f() > 0); for (const w of P.wires) w.mm = 50; assert.equal(f(), 0); }
   assert.equal(seccionPara(100, 40), 50); assert.equal(seccionPara(250, 40), 120);
   const P = ejemplo(cat), x = cat.get('nsxna630_3'), y = P.enc.h / 2; let n = 0; const id = p => p + 'n' + ++n; assert(estorban(P, cat, 700, y, x).length); P.items = P.items.filter(i => i.x < 560 || !i.rail);
   const it = { id: 'nn', ref: x.id, tag: 'SP-09', x: 655, y, o: { In: 630 } }; P.items.push(it); const v = () => revisar(P, cat, analizar(P, cat), rutear(P, cat)).filter(v => /queda encima/.test(v.msg)); assert.equal(v().length, 1);
@@ -59,11 +59,16 @@ console.log('materiales', M.length, 'cables', L.length, 'lleno', [...R.lleno.val
   const P = ejemplo(cat), t = g => P.items.find(i => i.tag === g), v = () => { const A = analizar(P, cat); return revisar(P, cat, A, rutear(P, cat)); }, hay = r => v().some(x => r.test(x.msg));
   assert.deepEqual([t('TM-00').ref, t('TM-00').o.In, t('ID-00').o.sens], ['nsx250_4', 50, '300 mA S']); assert.equal(codigo(cat.get('rcd4'), t('ID-00').o), 'A9R25463'); assert.deepEqual(v(), []);
   assert(P.items.every(i => !i.rail || P.rails.some(r => r.id === i.rail && i.x - cat.get(i.ref).w / 2 >= r.x - .5 && i.x + cat.get(i.ref).w / 2 <= r.x + r.len + .5)));
-  { const o = i => P.wires.filter(w => w.a.startsWith(t(i).id + '|')).map(w => P.items.find(x => x.id === w.b.split('|')[0]).tag); assert.deepEqual([o('SP-01')[0], o('TM-00')[0], o('ID-00')[0]], ['TM-00', 'ID-00', 'RP-01']); assert(enPuerta(cat.get(t('SP-01').ref), t('SP-01').o)); assert.equal(codigo(cat.get('nsxna250_4'), t('SP-01').o), 'LV429639 + LV429340T'); assert(+t('SP-01').o.In > +t('TM-00').o.In); t('SP-01').o.mando = 'palanca'; assert(hay(/seccionador en la puerta/)); t('SP-01').o.mando = 'en puerta'; // orden de entrada del usuario
-    assert.equal(codigo(cat.get('secp4'), { In: 63 }), 'VCF3 + VZ12'); assert.equal(codigo(cat.get('secp3'), { In: 40 }), 'VCF2'); for (const p of [3, 4]) for (const I of [40, 63, 80]) { const r = clasificar('Seccionador ' + codigo(cat.get('secp' + p), { In: I })); assert.deepEqual([r.ref, r.o.In], ['secp' + p, I]); }
-    { const X = t('SP-01'), g = { ...X, o: { ...X.o } }; X.ref = 'secp4'; X.o = { In: 40 }; assert(hay(/SP-01 admite hasta 6 mm²/)); X.o.In = 63; assert(!hay(/admite hasta|seccionador en la puerta/)); Object.assign(X, g); } const ws = P.wires; P.wires = ws.filter(w => !w.a.startsWith(t('SP-01').id + '|')).map(w => w.b.startsWith(t('SP-01').id + '|') ? { ...w, b: t('TM-00').id + '|' + ['1', '3', '5', 'N'].map((x, i) => [x, cat.get('nsx250_4').top[i]]).find(z => z[0] === w.b.split('|')[1])[1] } : w); assert(hay(/antes de TM-00 va un seccionador en la puerta/)); P.wires = ws; assert.deepEqual(v(), []); }
+  { const o = i => P.wires.filter(w => w.a.startsWith(t(i).id + '|')).map(w => P.items.find(x => x.id === w.b.split('|')[0]).tag)[0]; assert.deepEqual([o('X-001'), o('TM-00'), o('ID-00')], ['TM-00', 'ID-00', 'RP-01']); assert(!t('SP-01')); // orden de entrada del usuario
+    assert(!enPuerta(cat.get('nsx250_4'), t('TM-00').o)); assert.equal(codigo(cat.get('nsxna250_4'), { In: 100, mando: 'en puerta' }), 'LV429639 + LV429340T'); assert.equal(codigo(cat.get('secp4'), { In: 63 }), 'VCF3 + VZ12');
+    for (const p of [3, 4]) for (const I of [40, 63, 80]) { const r = clasificar('Seccionador ' + codigo(cat.get('secp' + p), { In: I })); assert.deepEqual([r.ref, r.o.In], ['secp' + p, I]); }
+    { const X = t('TM-00'), g = { ...X, o: { ...X.o } }; X.ref = 'secp4'; X.o = { In: 40 }; assert(hay(/TM-00 admite hasta 6 mm²/)); assert(hay(/va un automático de caja moldeada/)); Object.assign(X, g); }
+    const ws = P.wires; P.wires = ws.filter(w => !w.a.startsWith(t('ID-00').id + '|')).map(w => w.b.startsWith(t('ID-00').id + '|') ? { ...w, b: t('RP-01').id + '|' + ['L1', 'L2', 'L3', 'N'][['1', '3', '5', 'N'].indexOf(w.b.split('|')[1])] } : w); assert(hay(/antes de RP-01 va un diferencial general/)); P.wires = ws; assert.deepEqual(v(), []); }
   assert.equal(codigo(cat.get('rcd4'), t('ID-02').o), 'A9R21425'); for (const [r, d] of [['ID-02', 'TM-01'], ['ID-03', 'TM-02']]) assert(P.wires.filter(w => w.a.startsWith(t(d).id + '|') && w.b.startsWith(t(r).id + '|')).length === 3); // los circuitos de fuerza también llevan 30 mA
-  const g = t('ID-00'); g.o.sens = '300 mA'; assert(hay(/en serie.*8\.7\.7\.7/)); g.o.sens = '300 mA S'; g.o.In = 25; assert(hay(/6\.2\.6/)); g.o.In = 63; t('ID-01').o.tipo = 'AC'; assert(hay(/7\.8\.3/)); t('ID-01').o.tipo = 'A';
+  const g = t('ID-00'); g.o.sens = '300 mA'; assert(hay(/en serie.*8\.7\.7\.7/)); g.o.sens = '300 mA S'; g.o.In = 25; assert(hay(/6\.2\.6/)); g.o.In = 63; t('ID-00').o.tipo = 'AC'; assert(hay(/7\.8\.3/)); t('ID-00').o.tipo = 'A';
+  { const de = i => P.wires.filter(w => w.b.startsWith(t(i).id + '|')).map(w => P.items.find(x => x.id === w.a.split('|')[0]).tag)[0]; for (const i of ['TM-01', 'TM-02', 'TM-03', 'TM-04']) assert.equal(de(i), 'RP-01'); assert.deepEqual([de('TC-01'), de('ID-01'), t('TC-01').ref], ['ID-01', 'TM-04', 'enchph']);
+    t('ID-01').o.sens = '300 mA S'; assert(hay(/enchufe TC-01 le falta un diferencial de 30 mA/)); t('ID-01').o.sens = '30 mA'; assert.equal(clasificar('Enchufe riel DIN Phoenix').ref, 'enchph');
+    const c = cat.get('nsx250_4'); assert.equal(corriente(c, { In: 50, ir: .8 }), 40); assert.equal(rating(c, { In: 50, ir: .8 }), '4x50A Ir 40A'); assert.equal(corriente(c, { In: 50 }), 50); t('TM-00').o.In = 63; assert(hay(/su protección es de 63 A/)); t('TM-00').o.ir = .8; assert(!hay(/su protección es de/)); t('TM-00').o.In = 50; t('TM-00').o.ir = 1; }
   const n = P.wires.length; let k = 0; const s = cambiarEquipo(P, cat, t('TM-00'), 'nsxna250_4', () => 'q' + ++k); assert(s && s.tag.startsWith('SP') && s.o.In === 100); assert.equal(P.wires.length, n); assert(cambiarEquipo(P, cat, t('TM-01'), 'gmot', () => 'q' + ++k).o.In === 25); assert.equal(P.wires.length, n);
 }
 console.log('OK');

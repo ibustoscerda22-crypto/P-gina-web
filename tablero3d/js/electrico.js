@@ -1,5 +1,5 @@
 // Motor eléctrico: geometría de bornes, redes, numeración, ruteo por canaletas y revisión. Sin DOM: se prueba en Node.
-import { AMP, enPuerta, FTEMP, MM, OD, POTCOL, POTNOM, rating } from './catalogo.js';
+import { AMP, corriente, FTEMP, MM, OD, POTCOL, POTNOM, rating } from './catalogo.js';
 
 export const RAILH = 7.5, FIELDY = -170;
 
@@ -107,9 +107,9 @@ export function analizar(P, cat) {
         const A = netOf(K(id, a)), B = netOf(K(id, b)); let o, d;
         if (A.pot && !B.pot) [o, d] = [A, B]; else if (B.pot && !A.pot) [o, d] = [B, A];
         else { if (A !== B && A.pot && B.pot && c.power && A.pot !== 'S' && B.pot !== 'S' && A.pot !== B.pot && (c.kind !== 'cont' || A.from === id || B.from === id)) /* un inversor de giro cruza fases a propósito */ conf.push({ net: B, a: A.pot, b: B.pot, de: id }); continue; }
-        if (d.wires.length === 0 && d.keys.length === 1) { d.pot = o.pot; d.from = id; d.prot = c.prot ? +it.o?.In : o.prot; d.mudo = true; d.label = ''; continue; }
+        if (d.wires.length === 0 && d.keys.length === 1) { d.pot = o.pot; d.from = id; d.prot = c.prot ? corriente(c, it.o) : o.prot; d.mudo = true; d.label = ''; continue; }
         const dc = o.pot === '+24' || o.pot === '0V', paso = c.prot || (c.power && c.kind !== 'cont');
-        poner(d, dc && !paso ? 'S' : o.pot, id, c.prot ? +it.o?.In : o.prot);
+        poner(d, dc && !paso ? 'S' : o.pot, id, c.prot ? corriente(c, it.o) : o.prot);
         if (!dc && k === null && LET[d.pot]) k = etapa++;
         etiquetar(d, k ?? 0, dc && paso ? o.ps : null); nn.push(d);
       }
@@ -267,7 +267,7 @@ export function revisar(P, cat, A, R) {
   const vis = new Set();
   const arriba = it => { const l = [], v = new Set([it.id]); let q = [it]; while (q.length) { const s = []; for (const x of q) for (const t of [...A.C(x).top, ...A.C(x).bot]) { const n = A.netOf(K(x.id, t)), d = n?.pot !== 'PE' && n?.from && A.byId.get(n.from); if (d && !v.has(d.id) && A.C(d)) { v.add(d.id); l.push(d); s.push(d); } } q = s; } return l; };
   const sube = new Map(); for (const i of A.items) if (A.C(i).power || ['vdf', 'psu'].includes(A.C(i).kind)) sube.set(i.id, arriba(i));
-  const primeras = d => A.items.filter(i => A.C(i).prot && sube.get(i.id)?.includes(d) && !sube.get(i.id).some(x => A.C(x).prot && sube.get(x.id)?.includes(d))), sumaBajo = d => primeras(d).reduce((t, i) => t + (+i.o?.In || 0), 0); // protecciones que siguen después de un equipo
+  const primeras = d => A.items.filter(i => A.C(i).prot && sube.get(i.id)?.includes(d) && !sube.get(i.id).some(x => A.C(x).prot && sube.get(x.id)?.includes(d))), sumaBajo = d => primeras(d).reduce((t, i) => t + (corriente(A.C(i), i.o) || 0), 0); // protecciones que siguen después de un equipo
   for (const c of A.conf) { const k = [c.a, c.b].sort() + c.net.id; if (vis.has(k)) continue; vis.add(k); e(2, `Cortocircuito: ${POTNOM[c.a]} y ${POTNOM[c.b]} quedan unidos en ${[...c.net.items].slice(0, 4).map(nom).join(', ')}.`, { t: 'item', id: [...c.net.items][0] }); }
   const f = FTEMP[P.temp] || 1, hilos = new Map();
   for (const w of P.wires) {
@@ -275,7 +275,7 @@ export function revisar(P, cat, A, R) {
     const n = A.netOf(w.a); if (!n) continue; const de = `${nom(unK(w.a)[0])}:${unK(w.a)[1].trim()} → ${nom(unK(w.b)[0])}:${unK(w.b)[1].trim()}`;
     if (n.prot && n.pot !== 'PE' && AMP[w.mm] * f < n.prot) e(1, `Conductor ${n.label} (${de}) de ${String(w.mm).replace('.', ',')} mm² admite ${(AMP[w.mm] * f).toFixed(1).replace('.', ',')} A y su protección es de ${String(n.prot).replace('.', ',')} A.${n.prot > AMP[MM[MM.length - 1]] * f ? ' Para esa corriente usa barras o cables en paralelo.' : ''}`, { t: 'wire', id: w.id });
     if (!n.prot && n.pot !== 'PE') { // sin protección antes: al menos la corriente del equipo más chico de los que une
-      const I = Math.min(...[w.a, w.b].map(k => { const i = A.byId.get(unK(k)[0]), c = i && A.C(i); return c?.power && Math.min(+i.o?.In || Infinity, !c.prot && sumaBajo(i) || Infinity) || Infinity; })), cab = AMP[w.mm] * f;
+      const I = Math.min(...[w.a, w.b].map(k => { const i = A.byId.get(unK(k)[0]), c = i && A.C(i); return c?.power && Math.min(corriente(c, i.o) || Infinity, !c.prot && sumaBajo(i) || Infinity) || Infinity; })), cab = AMP[w.mm] * f;
       if (I < Infinity && cab < I) e(1, `Conductor ${n.label} (${de}) de ${String(w.mm).replace('.', ',')} mm² admite ${cab.toFixed(1).replace('.', ',')} A y el equipo es de ${String(I).replace('.', ',')} A.${I > AMP[MM[MM.length - 1]] * f ? ' Para esa corriente usa barras o cables en paralelo.' : ''}`, { t: 'wire', id: w.id });
     }
     if (n.pot === 'PE' && w.color !== 'verde-amarillo') e(1, `La tierra ${de} no es verde-amarillo.`, { t: 'wire', id: w.id });
@@ -287,12 +287,18 @@ export function revisar(P, cat, A, R) {
   const usadas = new Map(); for (const n of A.nets) if (n.wires.length && n.label && n.pot !== 'PE') usadas.set(n.label, [...(usadas.get(n.label) || []), n]);
   for (const [t, l] of usadas) if (l.length > 1 && l.some(n => n.wires.some(w => w.num))) e(1, `La marca ${t} se repite en ${l.length} puntos que no están unidos: ${l.slice(0, 3).map(n => { const [i, b] = unK(n.wires[0].a); return `${nom(i)}:${b.trim()}`; }).join(', ')}.`, { t: 'wire', id: l[1].wires[0].id });
   // diferenciales según los pliegos RIC de la SEC
-  for (const d of A.items) if (A.C(d).pol === 'sec') { const p = primeras(d), I = +d.o?.In; if (p.length === 1 && +p[0].o?.In > I) e(1, `${nomItem(d)} es de ${I} A y ${nomItem(p[0])}, que lo sigue, es de ${p[0].o.In} A.`, { t: 'item', id: d.id }); }
-  // orden de entrada: seccionador en puerta, automático de caja moldeada, diferencial general y repartidor
+  for (const d of A.items) if (A.C(d).pol === 'sec') { const p = primeras(d), I = +d.o?.In; if (p.length === 1 && corriente(A.C(p[0]), p[0].o) > I) e(1, `${nomItem(d)} es de ${I} A y ${nomItem(p[0])}, que lo sigue, es de ${corriente(A.C(p[0]), p[0].o)} A.`, { t: 'item', id: d.id }); }
+  // orden de entrada: automático de caja moldeada, diferencial general y repartidor
   for (const r of A.items) if (A.C(r).kind === 'rep' && /^L\d/.test(A.netOf(K(r.id, A.C(r).top[0]))?.pot || '')) {
     const l = arriba(r).filter(i => A.C(i).power || A.C(i).kind === 'rep'); if (l.some(i => A.C(i).kind === 'rep')) continue;
-    const va = [['un diferencial general', i => A.C(i).kind === 'rcd'], ['un automático de caja moldeada', i => A.C(i).kind === 'cm' && !A.C(i).na], ['un seccionador en la puerta', i => A.C(i).pol === 'sec' && (A.C(i).mount === 'door' || enPuerta(A.C(i), i.o))]], k = va.findIndex(([, f], n) => !l[n] || !f(l[n]));
-    if (k >= 0) e(1, `Entrada de ${nomItem(r)}: ${k ? `antes de ${nomItem(l[k - 1])}` : `antes de ${nomItem(r)}`} va ${va[k][0]}. Orden: seccionador en la puerta, caja moldeada, diferencial general y repartidor.`, { t: 'item', id: k ? l[k - 1].id : r.id });
+    const va = [['un diferencial general', i => A.C(i).kind === 'rcd'], ['un automático de caja moldeada', i => A.C(i).kind === 'cm' && !A.C(i).na]], k = va.findIndex(([, f], n) => !l[n] || !f(l[n]));
+    if (k >= 0) e(1, `Entrada de ${nomItem(r)}: ${k ? `antes de ${nomItem(l[k - 1])}` : `antes de ${nomItem(r)}`} va ${va[k][0]}. Orden: caja moldeada, diferencial general y repartidor.`, { t: 'item', id: k ? l[k - 1].id : r.id });
+  }
+  // enchufes: automático y diferencial de 30 mA propios, después del repartidor
+  for (const t of A.items) if (A.C(t).kind === 'enchufe') {
+    const l = arriba(t); if (!l.length) continue; const n = l.findIndex(i => ['rep', 'acom'].includes(A.C(i).kind)), u = n < 0 ? l : l.slice(0, n), fa = [];
+    if (!u.some(i => A.C(i).kind === 'mcb')) fa.push('un automático'); if (!u.some(i => A.C(i).kind === 'rcd' && i.o?.sens === '30 mA')) fa.push('un diferencial de 30 mA');
+    if (fa.length) e(1, `Al enchufe ${nomItem(t)} le falta ${fa.join(' y ')} en su circuito.`, { t: 'item', id: t.id });
   }
   const difs = A.items.filter(i => A.C(i).kind === 'rcd');
   for (const d of difs) {

@@ -39,10 +39,10 @@ for (const p of [3, 4]) add({
 // Caja moldeada Compact NSX: dos tamaños (hasta 250 A y 400-630 A). m3d = malla que usa; van atornillados a la placa. El fondo incluye la palanca
 for (const na of [false, true]) for (const g of [false, true]) for (const p of [3, 4]) add({
   id: `nsx${na ? 'na' : ''}${g ? 630 : 250}_${p}`, m3d: `nsx${g ? na ? 'n' : 'l' : 's'}${p}`, cat: 'Protección', kind: 'cm', na, g, sym: 'polos', pol: na ? 'sec' : 'mcb', mount: 'plate', prefix: na ? 'SP' : 'TM', ojo: true,
-  name: `${na ? 'Seccionador' : 'Automático'} caja moldeada ${p}P ${g ? '400-630 A' : na ? '100-250 A' : '16-250 A'}`, desc: `${na ? 'Interruptor seccionador' : 'Interruptor automático 36 kA'} de caja moldeada ${POL[p]}`,
+  name: `${na ? 'Seccionador' : 'Automático'} caja moldeada ${p}P ${g ? '400-630 A' : na ? '100-250 A' : '16-250 A'}`, desc: `${na ? 'Interruptor seccionador' : 'Interruptor automático regulable 36 kA'} de caja moldeada ${POL[p]}`,
   brand: `Schneider Compact NSX${na ? ' NA' : ''}`, w: g ? p === 4 ? 185 : 140 : p === 4 ? 140 : 105, h: g ? 255 : 161, d: g ? 162 : 126, conf: true, poles: p, power: true, ...(na ? {} : { prot: true }),
   top: p === 4 ? ['1', '3', '5', 'N'] : ['1', '3', '5'], bot: p === 4 ? ['2', '4', '6', "N'"] : ['2', '4', '6'], links: p === 4 ? [...pares(3), ['N', "N'"]] : pares(3),
-  opts: { In: g ? [400, 630] : na ? [100, 160, 250] : [16, 25, 32, 40, 50, 63, 80, 100, 125, 160, 200, 250], ...(g ? {} : { mando: ['palanca', 'en puerta'] }) }, def: { In: g ? 630 : na ? 250 : 100, ...(g ? {} : { mando: 'palanca' }) }
+  opts: { In: g ? [400, 630] : na ? [100, 160, 250] : [16, 25, 32, 40, 50, 63, 80, 100, 125, 160, 200, 250], ...(na ? {} : { ir: g ? [0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1] : [0.7, 0.8, 0.9, 1] }), ...(g ? {} : { mando: ['palanca', 'en puerta'] }) }, def: { In: g ? 630 : na ? 250 : 100, ...(na ? {} : { ir: 1 }), ...(g ? {} : { mando: 'palanca' }) }
 });
 add({ id: 'gmot', cat: 'Protección', kind: 'gmot', sym: 'polos', pol: 'mcb', prefix: 'GM', name: 'Guardamotor 3P', desc: 'Guardamotor magnetotérmico regulable', brand: 'Schneider TeSys GV2', w: 45, h: 89, d: 78, conf: true, poles: 3, prot: true, power: true, top: ['1', '3', '5'], bot: ['2', '4', '6'], links: pares(3), opts: { In: [1, 1.6, 2.5, 4, 6.3, 10, 14, 18, 25, 32] }, def: { In: 4 } });
 add({ id: 'spd4', cat: 'Protección', kind: 'spd', sym: 'caja', prefix: 'DPS', name: 'Descargador de sobretensión 4P', desc: 'DPS tipo 2, 40 kA', brand: 'Schneider Acti9', code: 'A9L40601', w: 72, h: 90, d: 66, top: ['L1', 'L2', 'L3', 'N'], bot: ['PE'], pe: ['PE'] });
@@ -94,6 +94,7 @@ vdf({ id: 'pf525', name: 'PowerFlex 525 marco A', desc: 'Variador 25B, montaje e
 
 /* ---------- Servicios y puerta ---------- */
 add({ id: 'ench', cat: 'Servicios y puerta', kind: 'enchufe', sym: 'enchufe', prefix: 'TC', name: 'Enchufe riel DIN 2P+T 10/16 A', desc: 'Toma 2P+T Magic con adaptador riel DIN', brand: 'BTicino', code: '5180 + E80AM', w: 45, h: 85, d: 60, top: ['L', 'N', 'PE'], bot: [], sup: { L: 'L', N: 'NL' }, pe: ['PE'] });
+add({ id: 'enchph', cat: 'Servicios y puerta', kind: 'enchufe', sym: 'enchufe', prefix: 'TC', name: 'Enchufe riel DIN Phoenix 16 A', desc: 'Toma para riel DIN 16 A 250 V, patrón CF, con luz indicadora', brand: 'Phoenix Contact', code: '0804026', w: 45, h: 75, d: 62.1, conf: true, top: ['L', 'N', 'PE'], bot: [], sup: { L: 'L', N: 'NL' }, pe: ['PE'] });
 add({ id: 'vent', cat: 'Servicios y puerta', kind: 'vent', sym: 'motor', mount: 'door', prefix: 'VE', name: 'Ventilador con filtro', desc: 'Ventilador de tablero con rejilla, 230 V', brand: 'Schneider ClimaSys', code: 'NSYCVF85M230DG', w: 150, h: 178, d: 88, conf: true, sale: 16, top: ['L', 'N', 'PE'], bot: [], sup: { L: 'L', N: 'NL' }, pe: ['PE'] });
 add({ id: 'pil', cat: 'Servicios y puerta', kind: 'piloto', sym: 'lampara', mount: 'door', prefix: 'H', name: 'Luz piloto LED 22 mm', desc: 'Piloto LED Ø22, 24 V', brand: 'Schneider Harmony XB5', w: 30, h: 42, d: 54, sale: 14, top: ['X1'], bot: ['X2'], opts: { color: ['blanco', 'verde', 'rojo', 'amarillo', 'azul'] }, def: { color: 'verde' } });
 add({ id: 'pul', cat: 'Servicios y puerta', kind: 'pulsador', sym: 'polos', pol: 'na', mount: 'door', prefix: 'S', name: 'Pulsador 22 mm 1NA', desc: 'Pulsador Ø22 con contacto NA', brand: 'Schneider Harmony XB5', w: 30, h: 42, d: 57, sale: 15, top: ['13'], bot: ['14'], links: [['13', '14']], opts: { color: ['verde', 'rojo', 'azul', 'blanco'] }, def: { color: 'verde' } });
@@ -134,6 +135,7 @@ export const POTCOL = { L1: 'azul', L2: 'negro', L3: 'rojo', N: 'blanco', PE: 'v
 export const POTNOM = { L1: 'Fase R', L2: 'Fase S', L3: 'Fase T', N: 'Neutro', PE: 'Tierra', '+24': '+24 VDC', '0V': '0 VDC', 'ASi+': 'ASi +', 'ASi-': 'ASi -', S: 'Señal' };
 
 /* Código comercial del automático según polos y corriente (serie iC60N curva C) */
+export const corriente = (c, o) => c?.prot ? +(+o?.In * (+o?.ir || 1)).toFixed(1) : +o?.In; // la que deja pasar: en un caja moldeada regulable es Ir
 export const enPuerta = (c, o) => c?.kind === 'cm' && !c.g && o?.mando === 'en puerta'; // equipo en la placa con la manilla en la puerta
 export function codigo(c, o = {}) {
   if (c.kind === 'mcb' && c.brand === 'Schneider iC60N' && o.curva === 'C') return `A9F79${c.poles}${String(o.In).padStart(2, '0')}`;
@@ -143,6 +145,7 @@ export function codigo(c, o = {}) {
     if (c.na) return 'LV' + ({ 100: 429629, 160: 430629, 250: 431629 }[I] + (q ? 10 : 0));
     return 'LV' + ({ 100: 429630, 80: 429631, 63: 429632, 50: 429633, 40: 429634, 32: 429635, 25: 429636, 16: 429637, 160: 430630, 125: 430631, 250: 431630, 200: 431631 }[I] + (q ? 20 : 0));
   }
+  if (c.id === 'rcd2' && o.sens === '30 mA' && o.tipo === 'A' && +o.In === 25) return 'A9R21225';
   if (c.id === 'rcd4' && o.sens === '30 mA') return { 'A25': 'A9R21425', 'A40': 'A9R21440', 'A63': 'A9R21463' }[o.tipo + o.In] || '';
   if (c.id === 'rcd4' && o.sens === '300 mA S') return { 'AC40': 'A9R15440', 'A40': 'A9R25440', 'A63': 'A9R25463', 'A-SI40': 'A9R35440', 'A-SI63': 'A9R35463' }[o.tipo + o.In] || '';
   if (c.id === 'gmot') return { 1: 'GV2ME05', 1.6: 'GV2ME06', 2.5: 'GV2ME07', 4: 'GV2ME08', 6.3: 'GV2ME10', 10: 'GV2ME14', 14: 'GV2ME16', 18: 'GV2ME20', 25: 'GV2ME22', 32: 'GV2ME32' }[o.In] || '';
@@ -156,7 +159,7 @@ export function rating(c, o = {}) {
   const n = v => String(v).replace('.', ',');
   if (c.kind === 'mcb') return `${c.poles}x${o.curva}${n(o.In)}A`;
   if (c.kind === 'rcd') return `${c.poles}x${n(o.In)}A ${o.sens}${o.tipo ? ' clase ' + o.tipo : ''}`;
-  if (['sec', 'secp', 'cm'].includes(c.kind)) return `${c.poles}x${n(o.In)}A`;
+  if (['sec', 'secp', 'cm'].includes(c.kind)) return `${c.poles}x${n(o.In)}A${c.prot && o.ir && +o.ir !== 1 ? ` Ir ${n(corriente(c, o))}A` : ''}`;
   if (o.In) return `${n(o.In)}A`;
   if (c.kind === 'psu') return `${c.emit['+'] === '+24' ? '24V' : '30V'}/${c.amp}A`;
   return '';

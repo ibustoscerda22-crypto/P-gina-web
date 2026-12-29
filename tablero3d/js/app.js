@@ -1,5 +1,5 @@
 // Interfaz del diseñador: estado del proyecto, edición, paneles, listas, plano y guardado.
-import { BASE, CATS, MM, COL, GABS, FTEMP, TERMINALES, POTNOM, codigo, rating } from './catalogo.js';
+import { BASE, CATS, MM, COL, GABS, FTEMP, TERMINALES, POTNOM, codigo, corriente, rating } from './catalogo.js';
 import { cambiarEquipo, estorban, hacerEspacio, K, unK, nomItem, analizar, rutear, revisar, encajar, nuevoTag, estructura, seccionPara, colorDe, marcar, marcasSerie } from './electrico.js';
 import { materiales, punteras, listaCables, listaMarcas, leerBOM, clasificar, csv } from './bom.js';
 import { plano, aSVG, aPDF, aDXF } from './plano.js';
@@ -21,7 +21,7 @@ const IT = id => P.items.find(i => i.id === id), C = it => cat.get(it?.ref);
 
 /* ---------- estado ---------- */
 const aguasAbajo = (w, n) => { // sin protección aguas arriba manda el equipo que recibe; si ninguno declara corriente, el mayor de la red
-  const In = i => { const c = C(i); return c?.power && +i.o?.In || 0; }, e = [w.a, w.b].map(k => In(IT(unK(k)[0]))).filter(Boolean); return e.length ? Math.min(...e) : Math.max(0, ...[...n.items].map(i => In(IT(i)))); };
+  const In = i => { const c = C(i); return c?.power && corriente(c, i.o) || 0; }, e = [w.a, w.b].map(k => In(IT(unK(k)[0]))).filter(Boolean); return e.length ? Math.min(...e) : Math.max(0, ...[...n.items].map(i => In(IT(i)))); };
 function autos() { // sección y color automáticos según la red a la que quedó conectado cada cable
   A = analizar(P, cat);
   for (const w of P.wires) {
@@ -118,7 +118,8 @@ function pintarProp() {
     const it = IT(sel.id), c = C(it), campo = c.mount === 'field';
     h = `<h2>${esc(nomItem(it) || c.name)}</h2><p class="nota">${esc([c.desc, c.brand, it.cod || codigo(c, it.o)].filter(Boolean).join(' · '))}</p>`;
     if (c.kind !== 'tope') h += `<div class="${c.block ? 'dos' : ''}">${txt('i-tag', c.block ? 'Bornera' : 'Etiqueta', it.tag)}${c.block ? num('i-pos', 'Número', it.pos || '', 'min="1"') : ''}</div>`;
-    for (const [k, v] of Object.entries(c.opts || {})) h += sl('o-' + k, { In: 'Corriente nominal (A)', curva: 'Curva', sens: 'Sensibilidad (S = selectivo)', tipo: 'Clase', mando: 'Mando', color: 'Color' }[k] || k, v.map(x => opt(x, nn(x), it.o?.[k])).join(''));
+    for (const [k, v] of Object.entries(c.opts || {})) h += sl('o-' + k, { In: 'Corriente nominal (A)', curva: 'Curva', sens: 'Sensibilidad (S = selectivo)', ir: 'Regulación Ir (x In)', tipo: 'Clase', mando: 'Mando', color: 'Color' }[k] || k, v.map(x => opt(x, nn(x), it.o?.[k])).join(''));
+    if (c.opts?.ir) h += `<p class="nota">Regulado a ${nn(corriente(c, it.o))} A.</p>`;
     if (c.block) h += `<label class="campo">Puente<select class="sel" id="i-pte" data-c="p">${opt('', 'Sin puente', it.pte || '')}${P.items.filter(x => x !== it && C(x)?.block && x.tag === it.tag && Math.abs((x.pos || 0) - (it.pos || 0)) < 3).map(x => opt(x.id, 'Con ' + nomItem(x), it.pte || '')).join('')}</select></label>`;
     if (c.poles && !c.propio) h += `<label class="campo">Cambiar por<select class="sel" id="i-camb" data-c="p">${opt('', 'Elegir otro equipo', '')}${[...cat.values()].filter(x => x !== c && x.poles === c.poles && x.sym === 'polos' && ['din', 'plate'].includes(x.mount)).map(x => opt(x.id, x.name, '')).join('')}</select></label>`;
     h += campo ? num('i-dist', 'Distancia al tablero (m)', it.dist ?? 5, 'min="0" step="0.5"') : c.mount === 'din' ? `<div class="dos">${sl('i-rail', 'Riel', P.rails.map((r, i) => opt(r.id, 'Riel ' + (i + 1), it.rail)).join(''))}${num('i-x', 'Centro X (mm)', +it.x.toFixed(1), 'step="0.1"')}</div>` : `<div class="dos">${num('i-x', 'Centro X (mm)', Math.round(it.x))}${num('i-y', 'Centro Y (mm)', Math.round(it.y))}</div>`;
