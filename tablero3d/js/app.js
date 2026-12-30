@@ -12,7 +12,9 @@ import { ejemplo, vacio } from './ejemplo.js';
 const $ = s => document.querySelector(s), esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const nn = v => String(v).replace('.', ','), clon = o => JSON.parse(JSON.stringify(o)), nid = p => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 const hoy = () => new Date().toLocaleDateString('es-CL', { day: '2-digit', month: '2-digit', year: 'numeric' }).replace(/\//g, '-');
-const cat = new Map(BASE.map(c => [c.id, c])), mallas = new Map();
+const cat = new Map(BASE.map(c => [c.id, c])), mallas = Object.assign(new Map(), { pend: new Map(), baja: new Map() });
+// los 3D del fabricante se bajan recién cuando se van a mostrar
+mallas.get = id => { const j = Map.prototype.get.call(mallas, id), m = !j && mallas.pend.get(id); if (m) { mallas.pend.delete(id); let q = mallas.baja.get(m); if (!q) mallas.baja.set(m, q = fetch(`modelos/${m}.json`).then(r => r.ok ? r.json() : null).catch(() => null)); q.then(j => { if (j && !mallas.has(id)) { mallas.set(id, j); clearTimeout(mallas.t); mallas.t = setTimeout(pintarSuave, 120); } }); } return j; };
 let P, A, R, REV = [], pid = null, sel = null, tab = 'tablero', modo = null, hist = [], fut = [], vista = null, V = null, hojas = null, folio = 0, T = null, S = null, lista = 'mat', panel = null, busca = '', cab = { mm: 'auto', color: 'auto', f: 'puntera', n: 1, num: '' }, op = { puerta: 'retirada', tapas: false, cables: true, marcas: true }, drive = null, zoom = 1, caps = {}, proyectos = [];
 
 const aviso = (t, ms = 4200) => { $('#aviso').textContent = t; clearTimeout(aviso.t); aviso.t = setTimeout(() => { $('#aviso').textContent = ''; }, ms); };
@@ -90,11 +92,11 @@ function pintarModo() {
 const sinT = s => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 let abierta = 'Protección', origen = 'cat';
 const FOTOS = new Map(); let turno = 0;
-const claveFoto = c => [c.id, c.w, c.h, c.d, c.name, c.brand, c.code, mallas.get(c.id)?.de || mallas.has(c.id)].join('|');
+const claveFoto = c => [c.id, c.w, c.h, c.d, c.name, c.brand, c.code, mallas.has(c.id) && mallas.get(c.id).de || mallas.has(c.id)].join('|');
 function fotos() { // dibuja de a una las fotos de las tarjetas a la vista
   if (turno || !V) return; const f = () => { turno = 0; const t0 = performance.now(); for (const e of document.querySelectorAll('.comp .mini[data-foto]')) { const b = e.getBoundingClientRect(); if (!b.height || b.top > innerHeight + 200 || b.bottom < -200) continue; if (performance.now() - t0 > 12) { turno = setTimeout(f, 30); return; } const c = cat.get(e.dataset.foto); e.removeAttribute('data-foto'); if (!c) continue; try { const k = claveFoto(c); if (!FOTOS.has(k)) FOTOS.set(k, V.miniatura(c, mallas)); e.innerHTML = `<img alt="" src="${FOTOS.get(k)}">`; } catch { } } }; turno = setTimeout(f, 30);
 }
-function tarjeta(c) { const m = 38 / Math.max(c.w, c.h, 40), im = FOTOS.get(claveFoto(c)); return `<button class="comp" id="k-${esc(c.id)}" data-a="elegir" data-v="${esc(c.id)}" aria-pressed="${modo?.t === 'poner' && modo.ref === c.id}"><span class="mini" aria-hidden="true" ${im ? '' : `data-foto="${esc(c.id)}"`}>${im ? `<img alt="" src="${im}">` : `<i style="width:${Math.max(4, c.w * m)}px;height:${Math.max(4, c.h * m)}px"></i>`}</span><div>${esc(c.name)}<small>${esc([c.brand, codigo(c, c.def)].filter(Boolean).join(' '))}</small><small>${esc([c.estr ? '' : `${nn(c.w)} mm`, mallas.has(c.id) ? c.propio ? '3D propio' : '3D del fabricante' : ''].filter(Boolean).join(' · '))}</small></div></button>`; }
+function tarjeta(c) { const m = 38 / Math.max(c.w, c.h, 40), im = FOTOS.get(claveFoto(c)); return `<button class="comp" id="k-${esc(c.id)}" data-a="elegir" data-v="${esc(c.id)}" aria-pressed="${modo?.t === 'poner' && modo.ref === c.id}"><span class="mini" aria-hidden="true" ${im ? '' : `data-foto="${esc(c.id)}"`}>${im ? `<img alt="" src="${im}">` : `<i style="width:${Math.max(4, c.w * m)}px;height:${Math.max(4, c.h * m)}px"></i>`}</span><div>${esc(c.name)}<small>${esc([c.brand, codigo(c, c.def)].filter(Boolean).join(' '))}</small><small>${esc([c.estr ? '' : `${nn(c.w)} mm`, mallas.has(c.id) || mallas.pend.has(c.id) ? c.propio ? '3D propio' : '3D del fabricante' : ''].filter(Boolean).join(' · '))}</small></div></button>`; }
 const restan = b => Math.max(0, b.cant - P.items.filter(i => i.bom === b.id).length);
 function pintarCat() {
   const y = $('#cat').scrollTop, foco = document.activeElement?.id, q = sinT(busca.trim()), todos = [...cat.values()];
@@ -102,7 +104,7 @@ function pintarCat() {
   h += origen === 'cat' ? listaCat(q, todos) : listaBom(); $('#cat').innerHTML = h + '</div>'; $('#cat').scrollTop = y; fotos(); if (foco && $('#cat').querySelector('#' + CSS.escape(foco))) document.getElementById(foco).focus({ preventScroll: true });
 }
 function listaCat(q, todos) {
-  if (q) { const r = todos.filter(c => sinT(`${c.name} ${c.desc} ${c.brand} ${c.code}`).includes(q)); return r.length ? r.map(tarjeta).join('') : `<p class="nota">Nada coincide con «${esc(busca)}».</p><button class="bt" id="nuevo-c" data-a="nuevoComp">Crear componente</button>`; }
+  if (q) { const ps = q.split(/\s+/), pl = s => s.replace(/[^a-z0-9]/g, ''), r = todos.filter(c => { const s = sinT(`${c.name} ${c.desc} ${c.brand} ${c.code} ${Object.values(c.cods || {}).join(' ')}`), u = pl(s); return ps.every(w => s.includes(w) || w.length > 4 && pl(w).length > 4 && u.includes(pl(w))); }); return r.length ? r.map(tarjeta).join('') : `<p class="nota">Nada coincide con «${esc(busca)}».</p><button class="bt" id="nuevo-c" data-a="nuevoComp">Crear componente</button>`; }
   return CATS.map(k => { const l = todos.filter(c => c.cat === k); return `<details data-cat="${k}" ${abierta === k ? 'open' : ''}><summary>${k}<span>${l.length}</span></summary>${l.map(tarjeta).join('')}${k === 'Mis componentes' ? '<button class="bt" id="nuevo-c" data-a="nuevoComp">Crear componente o cargar STEP</button>' : ''}</details>`; }).join('');
 }
 function listaBom() {
@@ -329,7 +331,7 @@ const ej = () => { const p = ejemplo(cat); for (const w of p.wires) w.ac = true;
 document.addEventListener('click', e => { if (saltar) return; const b = e.target.closest('[data-a]'); if (b && !b.disabled) X[b.dataset.a]?.(b.dataset.v, b); });
 document.addEventListener('scroll', () => fotos(), true);
 document.addEventListener('toggle', e => { fotos(); const k = e.target.dataset?.cat; if (k && e.target.open && e.target.isConnected) { abierta = k; for (const d of document.querySelectorAll('#cat details[open]')) if (d !== e.target) d.open = false; } }, true);
-document.addEventListener('input', e => { if (e.target.id === 'c-num' && (modo?.a || !ultimos().length)) cab.num = e.target.value.trim(); if (e.target.id === 'buscar') { busca = e.target.value; $('#cat-lista').innerHTML = listaCat(sinT(busca.trim()), [...cat.values()]); } });
+document.addEventListener('input', e => { if (e.target.id === 'c-num' && (modo?.a || !ultimos().length)) cab.num = e.target.value.trim(); if (e.target.id === 'buscar') { busca = e.target.value; $('#cat-lista').innerHTML = listaCat(sinT(busca.trim()), [...cat.values()]); fotos(); } });
 document.addEventListener('submit', e => { e.preventDefault(); if (e.target.id === 'fd') buscarDrive($('#d-q').value); });
 document.addEventListener('change', async e => {
   const t = e.target, id = t.id;
@@ -347,7 +349,7 @@ async function visor() {
   try { V = await import('./vista.js'); vista = new V.Vista($('#lienzo-host'), colorFondo()); $('#carga').hidden = true; eventos(); pintar3D(); vista.encuadrar('iso'); const f = () => vista.fondo(colorFondo()); matchMedia('(prefers-color-scheme: dark)').addEventListener('change', f); new MutationObserver(f).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] }); }
   catch (e) { console.error(e); $('#carga').textContent = 'No se pudo abrir el visor 3D en este dispositivo. Puedes seguir armando el tablero con las listas, y ver el plano.'; }
 }
-async function oficiales() { try { const r = await fetch('modelos/index.json'); if (!r.ok) return; const l = await r.json(); await Promise.all(l.map(async id => { try { const q = await fetch(`modelos/${id}.json`); if (q.ok) { const j = await q.json(); for (const c of BASE) if ((c.m3d || c.id) === id && !mallas.has(c.id)) mallas.set(c.id, j); } } catch { } })); pintarSuave(); } catch { } }
+async function oficiales() { try { const r = await fetch('modelos/index.json'); if (!r.ok) return; const l = new Set(await r.json()); for (const c of BASE) { const m = c.m3d || c.id; if (l.has(m)) mallas.pend.set(c.id, m); } pintarSuave(); } catch { } }
 const pintarSuave = () => { if (tab === 'tablero') { pintar3D(); if (document.activeElement?.id !== 'buscar') pintarCat(); } };
 async function nube() {
   const u = async n => { try { return await window.claude?.use?.(n) || null; } catch { return null; } }; if (!window.claude?.use) { proyectos = locales(); try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith(LS + 'aj:')) aplicarAjuste(JSON.parse(localStorage.getItem(k))); } } catch { } return; }

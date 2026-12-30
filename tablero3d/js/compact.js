@@ -16,6 +16,8 @@ export function leerSimbolos(xml) {
 const bornesDe = def => [...def.matchAll(/<terminal\b([^>]*?)\/?>/g)].map(m => { const a = Object.fromEntries([...m[1].matchAll(/(\w+)="([^"]*)"/g)].map(q => [q[1], q[2]])); return { x: +a.x, y: +a.y, o: a.orientation }; });
 const giro = (p, r) => { let { x, y } = p, o = 'nesw'.indexOf(p.o); for (let i = 0; i < r; i++) [x, y] = [-y, x]; return { x, y, o: 'nesw'[(o + r) % 4] }; };
 
+/* poder de corte del aparato, si se conoce */
+const poder = c => c.icc || (/iC60N/.test(c.brand) ? 10 : 0) || (/mcb|cm|gmot/.test(c.kind) && +(/([\d,.]+) kA/.exec(c.desc) || [])[1]?.replace(',', '.')) || 0;
 /* parte un texto en renglones */
 const renglones = (s, n) => { const l = []; for (const p of s.split(' ')) { if (l.length && (l.at(-1) + ' ' + p).length <= n) l[l.length - 1] += ' ' + p; else l.push(p); } return l; };
 
@@ -40,7 +42,7 @@ export function aCompact(P, cat, A, hojas, { rotulo = '', simbolos: S, fecha = '
     const l = [...new Set((reparte(k) ? tras(o).filter(z => !reparte(z)) : [k]).map(quien))]; return (dc || '') + (!l.length ? nombre(o) : l.length < 3 ? l.join(' Y ') : l[0] + ' Y OTROS');
   };
   /* sentido de cada cable: qué extremo está más cerca del origen de la señal (el 0 V vuelve hacia la fuente) */
-  const origen = k => { const t = unK(k)[1].trim(), c = cl(k); return c === 'psu' || c === 'acom' || c === 'sens' || c === 'pulsador' || c === 'fusb' || c === 'pfus' || c === 'modulo' && /^(DO|Q)/.test(t) || c === 'rele' && /^1[1-4]/.test(t) || c === 'seta' && /2$/.test(t) || c === 'rseg' && /^(S11|S21|\d4)$/.test(t); };
+  const origen = k => { const t = unK(k)[1].trim(), c = cl(k); return c === 'psu' || c === 'acom' || c === 'sens' || c === 'pulsador' || c === 'fusb' || c === 'pfus' || c === 'modulo' && /^(DO|Q)/.test(t) || c === 'rele' && /^1[24]/.test(t) || c === 'seta' && /2$/.test(t) || c === 'rseg' && /^(S11|S21|\d4)$/.test(t); };
   const conPte = new Set(puentes(P, cat).flatMap(({ a, b, t }) => [K(a.id, t), K(b.id, t)]));
   const lejos = new Map(), sentido = w => {
     const n = A.netOf(w.a); if (!lejos.has(n)) {
@@ -74,7 +76,7 @@ export function aCompact(P, cat, A, hojas, { rotulo = '', simbolos: S, fecha = '
   /* sección: raya sobre los conductores con marcas inclinadas, como en los planos de referencia */
   const seccion = (f, xs, y, mm) => { const a = Math.min(...xs) - 10, b = Math.max(...xs) + 10; linea(f, a, y, b, y); xs.forEach(X => linea(f, X - 4, y - 4, X + 4, y + 4)); linea(f, a - 34, y, a, y); txt(f, a - 38, y - 17, `${mmT(mm)} mm²`, 6, { b: true, i: true }); };
   const nota = (f, xs, y, s, w = 0) => { const a = Math.min(...xs), b = Math.max(...xs); linea(f, a - 16, y - 7, b + 16, y + 7, { t: 'Ellipse' }); if (w) { linea(f, a - 30, y, a - 16, y); txt(f, a - 36 - s.length * 5, y - 12, s, 7, { b: true, i: true }); } else { linea(f, b + 16, y, b + 30, y); txt(f, b + 28, y - 12, s, 7, { b: true, i: true }); } };
-  const etiqueta = (u, X, Y, o = {}) => { const t = u.tag, r = u.c ? rating(u.c, u.it?.o) : ''; let s = din(t, X, Y, 9, { info: 1 }); if (r) s += din(r, X, Y + 20, 5, { m: 1 }); if (o.s) s += din(o.s, X, Y + 34, 5); return s; };
+  const etiqueta = (u, X, Y, o = {}) => { const t = u.tag, r = u.c ? rating(u.c, u.it?.o) : ''; let s = din(t, X, Y, 9, { info: 1 }); if (r) s += din(r, X, Y + 20, 5, { m: 1 }); const ka = u.c && poder(u.c); if (ka) s += din(`Icc:${mmT(ka)}kA`, X, Y + 30, 7, { f: 1 }); else if (o.s) s += din(o.s, X, Y + 34, 5); return s; };
 
   /* ---------- flechas entre folios ---------- */
   const flecha = (t, o, clave, k, w, dest, L = 50, dx = 0) => { flechas.push({ t, sale: o, clave, k, w, dest, L, dx }); };
@@ -82,16 +84,16 @@ export function aCompact(P, cat, A, hojas, { rotulo = '', simbolos: S, fecha = '
     const par = new Map(); flechas.forEach(q => { if (!par.has(q.clave)) par.set(q.clave, []); par.get(q.clave).push(q); q.u = uid(); });
     for (const q of flechas) {
       const l = par.get(q.clave), o = l.find(z => z !== q), t = q.t, f = t.f, se = q.w ? sentido(q.w) : 0, ini = se ? (q.w.a === q.k) === (se > 0) : fol.indexOf(f) < fol.indexOf(o?.t.f ?? f) || (f === o?.t.f && l[0] === q), tipo = ini ? 'va' : 'viene';
-      if (q.bus == null && (t.o === 'e' || t.o === 'w')) {
+      if (q.bus == null && !t.codo && (t.o === 'e' || t.o === 'w')) {
         const s = t.o === 'e' ? 1 : -1, r = ini === (s > 0) ? 0 : 2, lb = (s > 0 ? 25 : -58) * (r ? -1 : 1), X = (s > 0 ? f.der : f.izq) ?? t.x + s * (q.L + 13), Y = t.y + q.dx / 30 * 20, z = pon(f, tipo, X, Y, { r, uuid: q.u, link: o ? [o.u] : [], txt: din('', lb, r ? 10 : -10, 9, { m: 1, info: 1, r: r ? 180 : 0 }) }), D = z.bs[0].x - t.x;
         cond(t, z.bs[0], q.k, q.dx ? [['h', s * 20], ['v', Y - t.y], ['h', D - s * 20]] : [['h', D]], [sn(t.x + D / 2) - 15, Y - 18, 0], q.w?.mm, q.w?.color);
         if (q.dest) { const g = renglones(q.dest, 26); g.forEach((v, i) => txt(f, s > 0 ? X + 78 : X - 175, Y - (g.length > 1 ? 13 : 9) + i * 9, v, 6, { s: 1 })); } continue;
       }
-      const s = t.o === 's' || q.bus != null ? 1 : -1, X = q.bus ?? t.x + q.dx, Y = (s > 0 ? f.abajo : f.arriba) ?? t.y + s * (q.L + 13), r = (s > 0) === ini ? 1 : 3; // la punta sigue el sentido de la señal
+      const s = t.o === 's' || q.bus != null ? 1 : -1, ab = t.abre, X = q.bus ?? t.x + (ab ? ab[0] : t.codo || 0) + q.dx, Y = (s > 0 ? t.ab ?? f.abajo : f.arriba) ?? t.y + s * (q.L + 13), r = (s > 0) === ini ? 1 : 3; // la punta sigue el sentido de la señal
       const lab = s > 0 ? (r === 1 ? [60, 10, 180] : [-60, -10, 0]) : (r === 3 ? [16, -10, 0] : [-16, 10, 180]);
       const z = pon(f, tipo, X, Y, { r, uuid: q.u, link: o ? [o.u] : [], txt: din('', lab[0], lab[1], 9, { m: 1, info: 1, r: lab[2] }) }), fin = z.bs[0];
-      cond(t, fin, q.k, q.bus != null ? [['h', X - t.x], ['v', fin.y - t.y]] : q.dx ? [['v', s * 10], ['h', q.dx], ['v', fin.y - t.y - s * 10]] : [['v', fin.y - t.y]], [X + 1, q.bus ? 560 : (t.y + fin.y) / 2 + 20, 270], q.w?.mm, q.w?.color);
-      if (q.dest && !(s < 0 && f.mudo) && !(s > 0 && f.pie === 0)) { const g = renglones(q.dest, 24); g.forEach((v, i) => txt(f, X - (g.length > 1 ? 13 : 9) + i * 9, s > 0 ? f.pie || Y + 78 + Math.max(...g.map(z => z.length)) * 4.6 : Y - 70, v, 6, { r: 270 })); }
+      cond(t, fin, q.k, q.bus != null ? [['h', X - t.x], ['v', fin.y - t.y]] : t.codo ? [['h', X - t.x], ['v', fin.y - t.y]] : ab ? [['v', ab[1]], ['h', X - t.x], ['v', fin.y - t.y - ab[1]]] : q.dx ? [['v', s * 10], ['h', q.dx], ['v', fin.y - t.y - s * 10]] : [['v', fin.y - t.y]], [X + 1, q.bus || ab ? 620 : (t.y + fin.y) / 2 + 20, 270], q.w?.mm, q.w?.color);
+      if (q.dest && !(s < 0 && f.mudo) && !(s > 0 && f.pie === 0)) { const g = renglones(q.dest, 24); g.forEach((v, i) => txt(f, X - (g.length > 1 ? 13 : 9) + i * 9, s > 0 ? t.pie || f.pie || Y + 78 + Math.max(...g.map(z => z.length)) * 4.6 : Y - 70, v, 6, { r: 270 })); }
     }
   };
   const fan = k => (alBorne.get(k) || []).filter(q => !hecho.has(q.w.id)).length;
@@ -112,7 +114,9 @@ export function aCompact(P, cat, A, hojas, { rotulo = '', simbolos: S, fecha = '
   const rabo = (xs, xi, H) => xs.map(q => lin(q.x, -10, q.x, 0, S0)).join('') + xi.map(q => lin(q.x, H, q.x, H + 10, S0)).join('');
   define('contacto3', [-20, 0, 20].map(X => contacto(X, -20, 20)).join('') + lin(-24, 0, 16, 0, SD), [-20, 0, 20].flatMap(X => [{ x: X, y: -20, o: 'n' }, { x: X, y: 20, o: 's' }]), [-28, -20, 20, 20], 'slave', '<kindInformations><kindInformation name="number" show="1">3</kindInformation><kindInformation name="state" show="1">NO</kindInformation><kindInformation name="type" show="1">power</kindInformation></kindInformations>');
   define('bobina', lin(0, -20, 0, -8, S0) + rec(-15, -8, 30, 16) + lin(0, 8, 0, 20, S0) + tx('A1', 3, -12, 5) + tx('A2', 3, 19, 5), [{ x: 0, y: -20, o: 'n' }, { x: 0, y: 20, o: 's' }], [-15, -20, 15, 20], 'master', '<kindInformations><kindInformation name="type" show="1">coil</kindInformation></kindInformations>');
-  define('rele1', lin(0, -30, 0, -8, S0) + rec(-14, -8, 28, 16) + lin(0, 8, 0, 30, S0) + lin(14, 0, 38, 0, SD) + lin(40, -30, 40, -8, S0) + lin(40, -8, 33, 8, S0) + lin(30, 8, 34, 8, S0) + lin(30, 8, 30, 30, S0) + lin(48, 8, 52, 8, S0) + lin(48, 8, 48, 14, S0) + tx('A1', 3, -18, 5) + tx('A2', 3, 26, 5) + tx('11', 43, -18, 5) + tx('14', 19, 26, 5) + tx('12', 52, 20, 5), [{ x: 0, y: -30, o: 'n' }, { x: 0, y: 30, o: 's' }, { x: 40, y: -30, o: 'n' }, { x: 30, y: 30, o: 's' }], [-14, -30, 60, 30]);
+  define('rele1', lin(0, -30, 0, -10, S0) + rec(-22, -10, 37, 20) + rec(-22, -10, 7, 20, SN) + rec(-20, -7, 3, 14, S0.replace('filling:none', 'filling:white').replace('color:black', 'color:white')) + lin(0, 10, 0, 30, S0) + `<ellipse x="6" y="13" width="3" height="3" antialias="true" style="${SN}"/><ellipse x="54" y="-16" width="3" height="3" antialias="true" style="${SN}"/>` + lin(15, 0, 35, 0, SD) + lin(30, -30, 30, -10, S0) + lin(30, -10, 39, 10, S0) + lin(36, 10, 40, 10, S0) + lin(40, 10, 40, 30, S0) + lin(50, -20, 50, -10, S0) + tx('A1', -10, -14, 4) + tx('A2', -10, 19, 4) + tx('11', 21, -14, 4) + tx('14', 28, 19, 4) + tx('12', 43, -14, 4), [{ x: 0, y: -30, o: 'n' }, { x: 0, y: 30, o: 's' }, { x: 30, y: -30, o: 'n' }, { x: 40, y: 30, o: 's' }], [-24, -30, 60, 30]);
+  define('borne4', `<ellipse x="-2" y="-2" width="5" height="5" antialias="true" style="${S0}"/>` + lin(0, -10, 0, -2, S0) + lin(0, 3, 0, 10, S0) + lin(-10, 0, -2, 0, S0) + lin(3, 0, 10, 0, S0), [{ x: 0, y: -10, o: 'n' }, { x: 10, y: 0, o: 'e' }, { x: 0, y: 10, o: 's' }, { x: -10, y: 0, o: 'w' }], [-10, -10, 10, 10]);
+  define('fuente3', rec(-30, -40, 80, 40) + lin(-30, 0, 50, -40, S0) + tx('~', -22, -24, 11) + [-10, 0, 10, 20].map((X, i) => lin(X - 2, -4, X + 2, -4, S0) + (i > 1 ? lin(X, -6, X, -2, S0) : '') + lin(X, 0, X, 5, S0)).join('') + lin(26, -11, 40, -11, S0) + lin(26, -8, 40, -8, SD) + [-20, 0, 20, 40].map(X => lin(X, -45, X, -40, S0)).join(''), [...[-20, 0, 20, 40].map(X => ({ x: X, y: -45, o: 'n' })), ...[-10, 0, 10, 20].map(X => ({ x: X, y: 5, o: 's' }))], [-30, -45, 50, 5]);
   define('emergencia2', [0, 40].map(X => contacto(X, -25, 25, true)).join('') + lin(-20, 0, 38, 0, SD) + lin(-20, -8, -20, 8, S0.replace('line-weight:normal', 'line-weight:hight')) + tx('11', 3, -18, 5) + tx('12', 3, 26, 5) + tx('21', 43, -18, 5) + tx('22', 43, 26, 5), [0, 40].flatMap(X => [{ x: X, y: -25, o: 'n' }, { x: X, y: 25, o: 's' }]), [-26, -25, 56, 25]);
 
   /* ========== portada, índice y datos técnicos ========== */
@@ -135,7 +139,13 @@ export function aCompact(P, cat, A, hojas, { rotulo = '', simbolos: S, fecha = '
     if (c.sym === 'polos' && ['mcb', 'cm', 'gmot', 'sec', 'secp'].includes(k) && n <= 4) { const o = [0, 0, 10, 20, 30][n]; cx = X + o; z = pon(f, 'mcb' + n, cx, Y, { tag: u.tag, it: u.it, txt: etiqueta(u, der ? o + 30 : -o - 72, -20, { s: sub }) }); if (n === 1) z.s[0].x = X; }
     else if (k === 'rcd' && (n === 2 || n === 4)) { cx = X + (n === 4 ? 20 : 10); z = pon(f, 'rcd' + n, cx, Y, { tag: u.tag, it: u.it, txt: etiqueta(u, der ? (n === 4 ? 50 : 30) : (n === 4 ? -20 : -10) - 72 - (n === 4 ? 30 : 0), -20, { s: sub }) }); }
     else if (k === 'cont') { const a = u.contacto ||= uid(), b = u.bobina ||= uid(); z = pon(f, 'contacto3', X + 20, Y, { uuid: a, link: [b], it: u.it, tag: u.tag, txt: din(u.tag, -92, -18, 9) }); const fz = ps.filter(q => /^[1-6]$/.test((q.un || '').trim())); fz.forEach((q, i) => { fija(q.u, z.n[i]); fija(q.d, z.s[i]); }); u.enFuerza = true; return z; }
-    else if (k === 'psu') { z = pon(f, 'fuente', X + 20, Y + 20, { tag: u.tag, it: u.it, txt: etiqueta(u, -105, -34, { s: sub }) }); const en = ps.map(q => q.u).filter(Boolean), sa = ps.map(q => q.d).filter(q => q && /^[-+]/.test(unK(q)[1])), or = [...sa.filter(q => unK(q)[1][0] === '-'), ...sa.filter(q => unK(q)[1][0] === '+')]; en.forEach((q, i) => fija(q, z.n[i])); or.forEach((q, i) => fija(q, z.s[i])); u.salidasDC = or; return z; }
+    else if (k === 'psu') {
+      const en = ps.map(q => q.u).filter(Boolean), sa = ps.map(q => q.d).filter(q => q && /^[-+]/.test(unK(q)[1])), or = [...sa.filter(q => unK(q)[1][0] === '-'), ...sa.filter(q => unK(q)[1][0] === '+')], tri3 = en.length > 3, XR = X + (tri3 ? 70 : 50);
+      z = pon(f, tri3 ? 'fuente3' : 'fuente', X + 20, Y + 20, { tag: u.tag, it: u.it, txt: etiqueta(u, -90, -30) }); en.forEach((q, i) => fija(q, z.n[i])); en.forEach((q, i) => txt(f, X + i * 20 - 6, Y - 25, unK(q)[1].trim(), 6));
+      const ini = or.length === 2 ? 1 : 0; or.forEach((q, i) => { const t = z.s[i + ini]; if (!t) return; t.abre = [[-30, 120], [-20, 130], [0, 120], [20, 120]][i + ini]; fija(q, t); });
+      if (c.top.includes('13') && c.top.includes('14')) { caja(f, XR, Y - 20, XR + 20, Y + 20); linea(f, XR + 10, Y - 20, XR + 10, Y - 7); linea(f, XR + 4, Y - 7, XR + 10, Y + 7); linea(f, XR + 10, Y + 7, XR + 10, Y + 20); [['13', -10], ['14', 10]].forEach(([n, d]) => { const g = pon(f, 'final', XR + 20, Y + d, { r: 1, it: u.it, tag: u.tag, txt: din(n, 0, -26, 6, { m: 1, r: 270 }) }); fija(K(u.it.id, n), g.bs[0]); }); }
+      u.salidasDC = or; return z;
+    }
     else if (k === 'enchufe') { z = pon(f, 'toma', X + 20, Y + 10, { tag: u.tag, it: u.it, txt: din(u.tag, -90, -22, 9, { info: 1 }) + din(c.brand, -34, 32, 6) + din(u.it.cod || c.code, -34, 42, 6) }); fija(K(u.it.id, 'L'), z.n[0]); fija(K(u.it.id, 'N'), z.n[2]); fija(K(u.it.id, 'PE'), z.n[1]); return z; }
     else if (c.sym === 'motor' && ps.length === 4) { z = pon(f, 'motor3', X + 20, Y + 10, { tag: u.tag, it: u.it, txt: din(u.tag, -78, -18, 9, { info: 1 }) }); ps.slice(0, 3).forEach((q, i) => fija(q.u, z.n[i])); fija(ps[3].u, z.e[0]); return z; }
     else { const en = ps.filter(q => q.u).map((q, i) => ({ n: q.un, x: 20 + i * 20 })), sa = ps.filter(q => q.d).map((q, i) => ({ n: q.dn, x: 20 + i * 20 })), W = 20 + 20 * Math.max(en.length, sa.length), ref = modulo(u, en, sa, 60, W, rabo(en, sa, 60)); z = pon(f, ref, X - 20, Y - 20, { tag: u.tag, it: u.it, txt: din(u.tag, -62, 4, 9, { info: 1 }) + din(c.name, 2, 24, 5) }); ps.filter(q => q.u).forEach((q, i) => fija(q.u, z.n[i])); ps.filter(q => q.d).forEach((q, i) => fija(q.d, z.s[i])); return z; }
@@ -184,22 +194,29 @@ export function aCompact(P, cat, A, hojas, { rotulo = '', simbolos: S, fecha = '
   if (barras.length) {
     const ramas = [], raiz = new Map(), bk = barras.filter(b => !b.pe).flatMap(b => b.claves);
     for (const [u, e] of sig(bk)) if (u !== 'b') raiz.set(u, e); // raíces en el orden del tablero
-    const seguir = (u, e, r) => { marcarP(u, e); r.push({ u, e }); const sal = u === 'b' ? e.map(q => pasa(q.o)) : u.cols.map(q => u.c.sym === 'polos' ? q.d : null).filter((k, i) => /^[1-8N']+$/.test((u.cols[i].un || '').trim())); const g = [...sig(sal.filter(Boolean), v => !v.coil)].filter(([v, q]) => v === 'b' || q.some(z => z.d.up) && v.c.sym !== 'nada').sort((a, b) => b[1].length - a[1].length); if (g.length && r.length < 6) { const [v, q] = g[0]; if (v !== 'b' && v.c.mount === 'field') r.campo = v; else if (v !== 'b' || u !== 'b') seguir(v, q, r); } return r; };
+    const seguir = (u, e, r) => { marcarP(u, e); r.push({ u, e }); const sal = u === 'b' ? e.map(q => pasa(q.o)) : u.cols.map(q => u.c.sym === 'polos' ? q.d : null).filter((k, i) => /^[1-8N']+$/.test((u.cols[i].un || '').trim())); const g = [...sig(sal.filter(Boolean), v => !v.coil)].filter(([v, q]) => v === 'b' || q.some(z => z.d.up) && v.c.sym !== 'nada').sort((a, b) => b[1].length - a[1].length); const gb = g.find(([v]) => v === 'b'), [v, q] = g.find(([v]) => v !== 'b') || []; if (v && r.length < 6) { if (v.c.mount === 'field') { r.campo = v; r.sale = q; } else seguir(v, q, r); } else if (gb) { r.sale = gb[1]; r.campo = gb[1].flatMap(q => alBorne.get(pasa(q.o)) || []).map(z => donde.get(z.o)?.u).find(v => v?.c?.mount === 'field'); } return r; };
     for (const [u, e] of raiz) if (!puesto.has(u)) ramas.push(seguir(u, e, []));
     const busPE = new Map(), PASO = 250, porFolio = Math.floor((XF - 170) / PASO);
     for (let i = 0; i < ramas.length; i += porFolio) {
-      const f = folio(ramas.length > porFolio ? `ALIMENTADORES ${i / porFolio + 1}` : 'ALIMENTADORES'), lote = ramas.slice(i, i + porFolio), ini = {}; f.abajo = 645; f.pie = 0;
+      const f = folio(ramas.length > porFolio ? `ALIMENTADORES ${i / porFolio + 1}` : 'ALIMENTADORES'), lote = ramas.slice(i, i + porFolio), ini = {}; f.abajo = 670; f.pie = 0;
       barras.forEach((b, j) => { const y = 80 + j * 20 + (b.pe ? 10 : 0), u = uid(), v = uid(); b.salidas = (b.salidas || []); const z = pon(f, 'viene', 90, y, { uuid: v, link: [u], txt: din('', -52, -10, 9, { m: 1, info: 1 }) }); b.salidas.push({ u, v, f }); ini[b.pot] = { t: z.bs[0], y, b }; const g = pon(f, 'final', 1230, y, { r: 3 }), L = { L1: 'R', L2: 'S', L3: 'T' }[b.pot] || b.pot; cond(z.bs[0], g.bs[0], b.k, [['h', g.bs[0].x - z.bs[0].x]], [650, y + 1, 0]); txt(f, 112, y - 19, L, 9); txt(f, 1245, y - 11, L, 9); });
       const baja = (k, w, yq) => { const b = barras.find(b => b.claves.includes(w.a) || b.claves.includes(w.b)), t = casa.get(k); if (!b || !t || t.f !== f || hecho.has(w.id)) return; const o = ini[b.pot]; if (yq) cond(o.t, t, k, [['h', yq - o.t.x], ['v', t.y - o.y], ['h', t.x - yq]], [yq + 1, 300, 270], w.mm, w.color); else cond(o.t, t, k, [['h', t.x - o.t.x], ['v', t.y - o.y]], [t.x + 1, 222, 270], w.mm, w.color); hecho.add(w.id); };
       lote.forEach((r, j) => {
         const X = sn((1301 - lote.length * PASO) / 2) + 80 + j * PASO; let y = 300; const mmDe = e => e[0].w.mm;
+        /* la tierra baja pegada a las fases: XP es su columna, si el equipo final la lleva */
+        const fin = r.at(-1).u, nf = Math.max(...r.map(q => Math.max(q.e.length, q.u.c?.power && q.u.c.poles || 0))), kp = r.campo?.cols.flatMap(q => [q.u, q.d]).find(k => k && esPE(k)), wp = kp && (alBorne.get(kp) || [])[0]?.w, XP = wp && ini.TP || fin.c.kind === 'psu' && fin.cols.some(q => q.u && esPE(q.u)) ? X + nf * 20 : null;
+        if (wp && ini.TP) busPE.set(wp.id, { t: ini.TP.t, X: XP });
         r.forEach(({ u, e }, n) => {
-          const campo = u !== 'b' && u.c.mount === 'field'; if (u === 'b') { bornes(f, e.map(q => q.o), X, y); } else aparato(f, u, X, y);
-          if (!n) e.forEach(q => baja(q.o, q.w)); else e.forEach(q => directo(q)); const pts = e.map(q => casa.get(q.o)).filter(Boolean); if (pts.length) { if (campo) nota(f, pts.map(p => p.x), pts[0].y - 28, [LC.get(e[0].w.id)?.cable, `${e.length + 1}G${mmT(mmDe(e))}`].filter(Boolean).join('  '), 1); else seccion(f, pts.map(p => p.x), pts[0].y - 16, mmDe(e)); }
-          if (u !== 'b') for (const q of u.cols) { const k = q.u; if (k && esPE(k)) for (const { w } of alBorne.get(k) || []) { const t = casa.get(k); if (t) baja(k, w, t.o === 'e' ? t.x + 20 : t.x === X + 20 || t.x > X + 30 && u.c.kind === 'psu' ? (n ? t.x + 40 : 0) : t.x + 30); } }
-          if (u === 'b' && r.campo) { const xs = pts.map(p => p.x), v = r.campo, kp = v.cols.flatMap(q => [q.u, q.d]).find(k => k && esPE(k)), wp = kp && (alBorne.get(kp) || [])[0]?.w, w0 = e.flatMap(q => alBorne.get(pasa(q.o)) || [])[0]?.w; if (wp && ini.TP) { const XP = xs.at(-1) + 40; xs.push(XP); busPE.set(wp.id, { t: ini.TP.t, X: XP }); } if (w0) nota(f, xs, y + 70, [LC.get(w0.id)?.cable, `${xs.length}G${mmT(w0.mm)}`].filter(Boolean).join('  '), 1); } y += r[n + 1] ? (r[n + 1].u !== 'b' && r[n + 1].u.c.mount === 'field' ? 120 : 110) : 0;
+          aparato(f, u, X, y);
+          if (!n) e.forEach(q => baja(q.o, q.w)); else e.forEach(q => directo(q));
+          const xs = e.map(q => casa.get(q.o)).filter(Boolean).map(p => p.x); if (xs.length) seccion(f, XP != null ? [...xs, XP] : xs, casa.get(e.find(q => casa.get(q.o)).o).y - (n ? 10 : 16), mmDe(e));
+          for (const q of u.cols) { const k = q.u; if (k && esPE(k)) for (const { w } of alBorne.get(k) || []) { const t = casa.get(k); if (t) baja(k, w, t.o === 'e' ? t.x + 20 : t.x >= X + nf * 20 ? 0 : t.x + (u.c.kind === 'enchufe' ? 40 : 30)); } }
+          if (n === r.length - 1) { // sección de lo que sale del último aparato
+            const l = [...new Set(u.cols.map(q => q.d).filter(Boolean))].map(k => ({ t: casa.get(k), w: (alBorne.get(k) || []).find(z => !hecho.has(z.w.id))?.w })).filter(q => q.t?.o === 's' && q.w); if (l.length) seccion(f, l.map(q => q.t.x), u.c.kind === 'psu' ? l[0].t.y + 15 : Math.min(l[0].t.y + 80, Math.max(l[0].t.y + 14, 648)), l[0].w.mm);
+          }
+          y += r[n + 1] ? 110 : 0;
         });
-        const u = r.campo || r.at(-1).u; if (u !== 'b') (u.c.kind === 'psu' ? ['ALIMENTACIÓN FUERZA', `Y CONTROL 24VDC ${u.tag}`] : [...renglones(u.c.name.toUpperCase(), 24), u.tag]).forEach((v, i) => txt(f, X - 20, 728 + i * 14, v, 9));
+        const u = r.campo || r.at(-1).u; (u.c.kind === 'psu' ? ['ALIMENTACIÓN FUERZA', `Y CONTROL 24VDC ${u.tag}`] : [...renglones(u.c.name.toUpperCase(), 24), u.tag]).forEach((v, i) => txt(f, X - 20, 732 + i * 14, v, 9));
       });
     }
     barras.forEach((b, j) => (b.salidas || []).forEach((s, i) => { // en la acometida, la flecha que sale hacia cada folio
@@ -211,25 +228,31 @@ export function aCompact(P, cat, A, hojas, { rotulo = '', simbolos: S, fecha = '
 
   /* ========== control ========== */
   const resto = () => U.filter(u => !(u.borne ? u.cols.every(q => puesto.has(q.u)) : puesto.has(u)));
-  /* folio de 24 VDC: distribuidores en recuadro punteado, con sus fusibles debajo */
-  const dis = resto().filter(u => u.c?.sym === 'dist'); let nd = 0, fd = null; const LIM = 1290;
-  const nomPot = k => ({ '+24': '24VDC', '0V': '0VDC' }[A.netOf(k)?.pot] || marca(k)); let cur = 0; const f24 = dis.map(u => { const vias = u.cols.flatMap(q => [q.u, q.d]).filter(k => k && k !== u.cols.find(z => z.u)?.u); if (!vias.length) vias.push(u.cols.map(q => q.u || q.d).find(Boolean)); return { u, vias, w: Math.max(1, vias.length) * 30 + 70 }; });
-  for (const { u, vias, w } of f24) {
-    if (!fd || cur + w > LIM) { fd = folio('ALIMENTACIÓN 24 VDC'); nd++; let t = 0; for (const z of f24.slice(f24.findIndex(z => z.u === u))) { if (t + z.w + 60 > LIM - 100) break; t += z.w + 60; } cur = Math.max(100, sn((1301 - t) / 2) + 80); Object.assign(fd, { arriba: 235, abajo: 580, pie: 780, mudo: 1 }); } const f = fd, X = cur + 20, y = 330, ent = u.cols.find(q => q.u)?.u; puesto.add(u);
-    const pts = vias.map((k, i) => { const z = pon(f, 'borne', X + i * 30, y, { it: u.it, tag: u.tag, txt: din(unK(k)[1].trim(), 2, 0, 6, { m: 1 }) }); fija(k, z.s[0]); return z; }); const xe = X + (vias.length - 1) * 30;
-    caja(f, X - 80, y - 25, xe + 25, y + 20, { p: 1 }); txt(f, X - 77, y - 10, u.tag, 8, { b: true, i: true }); titulo(f, nomPot(ent || vias[0]), (X + xe) / 2, 78);
-    pts.slice(1).forEach((z, i) => cond(pts[i].n[0], z.n[0], vias[0], [['h', 30]], null)); if (ent && pts.length) fija(ent, pts[0].n[0]);
-    let hayF = false; vias.forEach((k, i) => { const g = [...sig([k], v => v.c?.kind === 'fusb' || v.c?.kind === 'pfus' && v.cols.length === 1)][0]; if (!g || g[0] === 'b') return; const [v, e] = g; puesto.add(v); hayF = true; const z = pon(f, 'fusible', X + i * 30, y + 80, { it: v.it, tag: v.tag, txt: din(v.tag, -20, 16, 7, { r: 270, m: 1, info: 1 }) + din(rating(v.c, v.it.o), -20, 46, 6, { r: 270, m: 1 }) }); const [a, b] = e[0].d.up ? [z.n[0], z.s[0]] : [z.s[0], z.n[0]]; fija(e[0].o, z.n[0]); fija(pasa(e[0].o), z.s[0]); directo(e[0]); });
-    cur = xe + 130;
+  /* folios de 24 VDC, como en la referencia: la fila de portafusibles unida por su puente y los PTFIX con todas sus vías */
+  const nomPot = k => ({ '+24': '24VDC', '0V': '0VDC' }[A.netOf(k)?.pot] || marca(k)), esFus = u => u.c?.kind === 'fusb' || u.c?.kind === 'pfus' && u.cols.length === 1, bl24 = [];
+  const fusible = (f, v, X, y, sale) => { puesto.add(v); const z = pon(f, 'fusible', X, y, { it: v.it, tag: v.tag, txt: din(v.tag, -30, 10, 9, { r: 270, m: 1, info: 1 }) + din(rating(v.c, v.it.o), -20, 40, 7, { r: 270, m: 1 }) }); z.s[0].ab = 560; z.s[0].pie = 770; if ((alBorne.get(sale) || []).length) { linea(f, X - 10, y + 50, X + 10, y + 50); linea(f, X - 4, y + 46, X + 4, y + 54); } return z; };
+  const cuelga = new Set(), dis = resto().filter(u => u.c?.sym === 'dist').map(u => {
+    const id = u.it.id, ent = u.cols.find(q => q.u)?.u, todas = u.c.bridge?.length === 1 && u.c.kind !== 'barra' ? [...u.c.top, ...u.c.bot].filter(t => t !== 'a').map(t => K(id, t)) : u.cols.flatMap(q => [q.u, q.d]).filter(k => k && k !== ent), vias = todas.length ? todas : [ent], fus = new Map();
+    for (const k of vias) { const g = [...sig([k], v => esFus(v) && !cuelga.has(v))].find(q => q[0] !== 'b'); if (g) { cuelga.add(g[0]); fus.set(k, g); } }
+    return { u, ent, vias, fus, w: vias.reduce((a, k) => a + ancho(k), 0) + 100 };
+  });
+  { const fu = resto().filter(u => esFus(u) && !cuelga.has(u)).sort((a, b) => a.it.rail === b.it.rail ? a.it.x - b.it.x : 0), id = v => t => K(v.it.id, t), lados = v => [unK(v.cols[0].u)[1], unK(v.cols[0].d)[1]];
+    for (let i0 = 0; i0 < fu.length; i0 += 30) { const l = fu.slice(i0, i0 + 30), une = (a, b, t) => a && b && tiraPuente(P, cat, a.it, t).includes(b.it), n2 = l.filter((v, i) => une(l[i - 1], v, '2')).length, n1 = l.filter((v, i) => une(l[i - 1], v, '1')).length, inv = n2 > n1;
+      bl24.push({ o: 0, w: l.length * 30 + 100, dib(f, X0) { const X = X0 + 60, y = 330, xe = X + (l.length - 1) * 30, tit = l.map(v => nomPot(v.cols[0].u)).find(t => t === '24VDC') || 'FUSIBLES'; caja(f, X - 60, 310, xe + 20, 350, { p: 1 }); titulo(f, tit, (X + xe) / 2, 78); let pre = null;
+        l.forEach((v, i) => { const [a, b] = inv ? lados(v).reverse() : lados(v), k = id(v)(a), sale = id(v)(b), pz = une(l[i - 1], v, a), sg = une(v, l[i + 1], a), ali = (alBorne.get(k) || []).length, m = pz && ali ? ['borne4', 0] : pz || i === 0 && (sg || !ali) ? ['borne3', 1] : ['borne3', 0], z = pon(f, m[0], X + i * 30, y, { r: m[1], it: v.it, tag: v.tag, txt: m[1] ? din(String(i + 1), 0, 0, 7, { m: 1, r: 270 }) : din(String(i + 1), 0, 0, 7, { m: 1 }) });
+          if (pz && pre) cond(pre.e[0], z.w[0], k, [['h', 10]], null); const F0 = fusible(f, v, X + i * 30, 410, sale); cond(z.s[0], F0.n[0], k, [['v', F0.n[0].y - z.s[0].y]], [X + i * 30 - 19, 376, 270]); const en = z.n[0] || z.w[0]; if (!z.n[0]) en.codo = -10; fija(k, en); fija(sale, F0.s[0]); pre = z;
+          if (i && une(l[i - 1], v, b)) { const p = casa.get(id(l[i - 1])(b)); cond(p, F0.s[0], sale, [['v', 8], ['h', 30], ['v', -8]], null); } });
+      } }); } }
+  for (const { u, ent, vias, fus, w } of dis) { puesto.add(u); fus.forEach(([v]) => puesto.add(v)); const p0 = ent || vias[0], cero = potRed(A.netOf(p0)) === '0V';
+    bl24.push({ o: fus.size ? 1 : cero ? 2 : 3, w, dib(f, X0) { let X = X0 + 70, pre = null, x0 = X; const y = 350, xs = vias.map(k => { const v = X; X += ancho(k); return v; }), xe = xs.at(-1);
+      caja(f, x0 - 70, 310, xe + 20, y, { p: 1 }); txt(f, x0 - 68, 320, u.tag, 8, { b: true, i: true }); titulo(f, nomPot(p0), (x0 + xe) / 2, 78);
+      vias.forEach((k, i) => { const n = unK(k)[1].trim(), z = pon(f, 'borne3', xs[i], y, { r: i ? 1 : 0, it: u.it, tag: u.tag, txt: i ? din(n, -20, 0, 7, { r: 270, m: 1 }) : din(n, 0, -20, 7, { m: 1 }) + (ent && ent !== k ? din(unK(ent)[1].trim(), -14, -32, 7, { m: 1 }) : '') }), s = z.s[0]; s.ab = 560; s.pie = 770; fija(k, s); if (!i && ent && ent !== k) fija(ent, z.n[0]);
+        if (pre) cond(pre.z.e[0], z.w[0], k, [['h', xs[i] - pre.x - 20]], null); pre = { z, x: xs[i] };
+        const g = fus.get(k); if (g) { const [v, e] = g, d = pasa(e[0].o), q = fusible(f, v, xs[i], 430, d); fija(e[0].o, q.n[0]); fija(d, q.s[0]); directo(e[0], false); }
+        else if (u.c.sym === 'dist' && !(alBorne.get(k) || []).length && vias.length > 1) { const a = pon(f, cero ? 'viene' : 'va', xs[i], 560, { r: cero ? 3 : 1 }); cond(s, a.bs[0], k, [['v', a.bs[0].y - s.y]], [xs[i] + 1, 470, 270]); txt(f, xs[i] - 9, 770, `${cero ? '0 VDC/ ' : nomPot(p0) === '24VDC' ? '24 VDC/ ' : ''}DISPONIBLE`, 6, { r: 270, f: 1 }); } });
+    } });
   }
-  /* portafusibles que no cuelgan de un distribuidor: fila propia, unida por su puente enchufable */
-  { const fu = resto().filter(u => u.c?.kind === 'fusb'), gs = []; for (const u of fu) { const g = gs.find(g => g.includes(u)); if (g) continue; const l = tiraPuente(P, cat, u.it, '1'), l2 = tiraPuente(P, cat, u.it, '2'), q = (l.length >= l2.length ? l : l2).map(i => fu.find(v => v.it === i)).filter(v => v && !gs.some(g => g.includes(v))); gs.push(q); }
-    const su = gs.filter(g => g.length === 1).flat().sort((a, b) => a.it.rail === b.it.rail ? a.it.x - b.it.x : 0); if (su.length > 1) gs.splice(0, gs.length, ...gs.filter(g => g.length > 1), su); // los que no llevan puente van juntos
-    for (const g of gs) for (let i0 = 0; i0 < g.length; i0 += 32) { const l = g.slice(i0, i0 + 32), an = l.length * 30 + 70;
-      if (!fd || cur + an > LIM) { fd = Object.assign(folio('ALIMENTACIÓN 24 VDC'), { arriba: 235, abajo: 580, pie: 780, mudo: 1 }); cur = 100; } const f = fd, X = cur + 20, y = 350, xe = X + (l.length - 1) * 30, hay = t => l.some(v => tiraPuente(P, cat, v.it, t).length > 1);
-      titulo(f, l.map(v => nomPot(v.cols[0].u)).find(t => t === '24VDC') || 'FUSIBLES', (X + xe) / 2, 78); const zs = l.map((v, i) => { puesto.add(v); const z = pon(f, 'fusible', X + i * 30, y, { it: v.it, tag: v.tag, txt: din(v.tag, -20, 16, 7, { r: 270, m: 1, info: 1 }) + din(rating(v.c, v.it.o), -20, 46, 6, { r: 270, m: 1 }) }); fija(v.cols[0].u, z.n[0]); fija(v.cols[0].d, z.s[0]); return z; });
-      for (const [t, o, s] of [['1', 'n', -1], ['2', 's', 1]]) if (hay(t)) { zs.slice(1).forEach((z, i) => { if (tiraPuente(P, cat, l[i].it, t).includes(l[i + 1].it)) cond(zs[i][o][0], z[o][0], K(l[0].it.id, t), [['v', s * 10], ['h', 30], ['v', -s * 10]], null); }); txt(f, xe + 16, zs[0][o][0].y + s * 10 - 8, 'PUENTE', 6, { b: true, i: true }); }
-      cur = xe + 130; } }
+  bl24.sort((a, b) => a.o - b.o); for (let i = 0; i < bl24.length;) { let j = i, t = 0; while (j < bl24.length && (j === i || t + bl24[j].w <= 1240)) t += bl24[j++].w; const f = Object.assign(folio('ALIMENTACIÓN 24 VDC'), { arriba: 235, abajo: 560, pie: 770, mudo: 1 }), hue = Math.min(120, (1240 - t) / (j - i + 1)); let X = Math.max(40, sn((1310 - t - hue * (j - i - 1)) / 2)); for (; i < j; i++) { bl24[i].dib(f, sn(X)); X += bl24[i].w + hue; } }
   /* empaquetador: cada ficha pide ancho y sabe dibujarse */
   const fichas = (tit, l, o = {}) => {
     const g = []; let an = 0; for (const q of l) { if (!g.length || an + q.w > 1200) { g.push([]); an = 0; } g.at(-1).push(q); an += q.w; }
@@ -239,13 +262,13 @@ export function aCompact(P, cat, A, hojas, { rotulo = '', simbolos: S, fecha = '
   const libre = (t, sale) => { const s = t.o === 'e' ? 1 : -1, f = t.f, X = s > 0 ? f.der : f.izq, z = pon(f, sale ? 'va' : 'viene', X, t.y, { r: sale === (s > 0) ? 0 : 2 }); cond(t, z.bs[0], '', [['h', z.bs[0].x - t.x]], null); txt(f, s > 0 ? X + 78 : X - 175, t.y - 9, 'DISPONIBLE', 6, { f: 1 }); };
   /* módulo vertical: salidas en X1, entradas en X2, con las flechas a los dos lados */
   const bloque = u => {
-    puesto.add(u); const f = Object.assign(folio(u.c.prefix === 'PLC' ? `CONTROLADOR ${u.tag}` : `MÓDULO E/S ${u.tag}`), { izq: 340, der: 960 }), W = 250, X = 525, Y = 95, id = u.it.id, ts = [...u.c.top, ...u.c.bot].map(n => ({ n, k: K(id, n), a: Math.max(1, fan(K(id, n))), tipo: /^(DO|Q|AO)\d/.test(n) ? 's' : /^(DI|I|AI)\d/.test(n) ? 'e' : 'p' }));
-    const mitad = l => [l.slice(0, Math.ceil(l.length / 2)), l.slice(Math.ceil(l.length / 2))], de = t => ts.filter(q => q.tipo === t), sec = [], sa = de('s'), en = de('e'), po = de('p');
+    puesto.add(u); const f = Object.assign(folio(u.c.prefix === 'PLC' ? `CONTROLADOR ${u.tag}` : `MÓDULO E/S ${u.tag}`), { izq: 340, der: 960 }), W = 250, X = 525, Y = 95, id = u.it.id, ts = [...u.c.top, ...u.c.bot].map(n => ({ n, k: K(id, n), a: Math.max(1, fan(K(id, n))), tipo: /^(F?DO|Q|AO|RO)\d/.test(n) ? 's' : /^(F?DI|I|AI|RTD|TC)\d/.test(n) ? 'e' : 'p' }));
+    const paso = ts.length > 56 ? 16 : 20, mitad = l => [l.slice(0, Math.ceil(l.length / 2)), l.slice(Math.ceil(l.length / 2))], de = t => ts.filter(q => q.tipo === t), sec = [], sa = de('s'), en = de('e'), po = de('p');
     if (sa.length) sec.push([po, sa]); else if (po.length) sec.push([po]); if (en.length) sec.push([en]);
     titulo(f, u.c.name, 650, 50); let y = 92, pr = rec(0, 0, W, 60) + tx(u.tag, W / 2 - u.tag.length * 4.2, 28, 12) + tx(`${u.c.brand || ''}  ${u.it.cod || u.c.code || ''}`.trim(), 60, 48, 6), T = []; y = 60;
     sec.forEach((gs, si) => {
       pr += rec(0, y, W, 24) + tx(`X${si + 1}`, W / 2 - 8, y + 16, 9); y += 24; const y0 = y; y += 16;
-      for (const g of gs) { const [L, R] = mitad(g), n = Math.max(L.length, R.length); for (let i = 0; i < n; i++) { for (const [q, lado] of [[L[i], -1], [R[i], 1]]) { if (!q) continue; const bx = lado < 0 ? 0 : W, d = -lado, t = q.n.trim(), aw = Math.max(20, t.length * 6 + 4); pr += lin(bx - d * 10, y, bx, y, S0) + rec(lado < 0 ? 0 : W - 7, y - 1, 7, 2, SN) + lin(bx + d * 7, y, bx + d * 20, y, S0) + rec(lado < 0 ? 22 : W - 22 - aw, y - 7, aw, 14) + tx(t, lado < 0 ? 25 : W - 19 - aw, y + 4, 7); T.push({ ...q, lado, y }); } y += 20 * Math.max(L[i]?.a || 1, R[i]?.a || 1); } }
+      for (const g of gs) { const [L, R] = mitad(g), n = Math.max(L.length, R.length); for (let i = 0; i < n; i++) { for (const [q, lado] of [[L[i], -1], [R[i], 1]]) { if (!q) continue; const bx = lado < 0 ? 0 : W, d = -lado, t = q.n.trim(), aw = Math.max(20, t.length * 6 + 4); pr += lin(bx - d * 10, y, bx, y, S0) + rec(lado < 0 ? 0 : W - 7, y - 1, 7, 2, SN) + lin(bx + d * 7, y, bx + d * 20, y, S0) + rec(lado < 0 ? 22 : W - 22 - aw, y - 7, aw, 14) + tx(t, lado < 0 ? 25 : W - 19 - aw, y + 4, 7); T.push({ ...q, lado, y }); } y += paso * Math.max(L[i]?.a || 1, R[i]?.a || 1); } }
       y += 2; pr += lin(80, y0, 80, y, SD) + lin(170, y0, 170, y, SD) + lin(0, y, 80, y, SD) + lin(170, y, W, y, SD); if (si < sec.length - 1) y += 22;
     });
     const fin = Math.max(y + 24, 420); pr += rec(0, 60, W, fin - 60) + tx(u.c.name.length > 26 ? '' : u.c.name, 12, fin - 8, 7);
@@ -264,9 +287,9 @@ export function aCompact(P, cat, A, hojas, { rotulo = '', simbolos: S, fecha = '
     }
   };
   const es = (...k) => resto().filter(u => !u.borne && k.includes(u.c.kind));
-  es('modulo').forEach(bloque);
+  es('modulo').filter(u => !u.c.red).forEach(bloque);
   /* relés de seguridad, con los contactores que gobiernan colgados de sus salidas */
-  const conts = U.filter(u => u.c?.kind === 'cont'), bob = (f, u, X, Y) => { u.dibBob = true; const a = u.contacto ||= uid(), b = u.bobina ||= uid(), k = u.cols[0]; const z = pon(f, 'bobina', X, Y, { uuid: b, link: u.enFuerza ? [a] : [], it: u.it, tag: u.tag, txt: din(u.tag, 20, -12, 8, { info: 1 }) }); fija(k.u, z.n[0]); fija(k.d, z.s[0]); };
+  const conts = U.filter(u => u.c?.kind === 'cont'), bob = (f, u, X, Y) => { u.dibBob = true; const a = u.contacto ||= uid(), b = u.bobina ||= uid(), k = u.cols[0]; const z = pon(f, 'bobina', X, Y, { uuid: b, link: u.enFuerza ? [a] : [], it: u.it, tag: u.tag, txt: din(u.tag, -40, -38, 9, { info: 1 }) }); fija(k.u, z.n[0]); fija(k.d, z.s[0]); };
   fichas('RELÉS DE SEGURIDAD', es('rseg').map(u => {
     puesto.add(u); const con0 = u.c.top.findIndex(t => (u.c.links || []).some(l => l[0] === t)), id = u.it.id, top = u.c.top, bot = u.c.bot, bobs = bot.filter(n => (alBorne.get(K(id, n)) || []).some(q => donde.get(q.o)?.u.c?.kind === 'cont')).length, c0 = con0 < 0 ? 99 : con0, px = i => 22 + Math.min(i, c0) * 40 + (i >= c0 ? 14 + (i - c0) * (bobs > 1 ? 120 : 40) : 0), xs = top.map((n, i) => ({ n, x: px(i), k: K(id, n) })), xi = bot.map((n, i) => ({ n, x: px(i), k: K(id, n) })), W = 22 + px(Math.max(top.length, bot.length) - 1), H = 105;
     const con = (u.c.links || []).map(([a]) => xs.find(q => q.n === a)?.x).filter(Boolean), dentro = con.map(X => lin(X, 26, X, 34, S0) + lin(X, 46, X - 7, 34, S0) + lin(X, 46, X, 52, S0) + lin(X, 64, X - 7, 52, S0) + lin(X, 64, X, H - 26, S0)).join('') + (con.length ? lin(con[0] - 10, 40, con.at(-1) - 3, 40, SD) + lin(con[0] - 10, 58, con.at(-1) - 3, 58, SD) : '') + tx(u.tag, 8, 46, 9) + tx(u.it.cod || u.c.code || '', 8, 62, 6);
@@ -275,7 +298,7 @@ export function aCompact(P, cat, A, hojas, { rotulo = '', simbolos: S, fecha = '
       for (const q of xi) for (const { w, o } of alBorne.get(q.k) || []) { const v = donde.get(o)?.u; if (v?.c?.kind === 'cont' && !v.dibBob && o === v.cols[0].u) { bob(f, v, X + q.x, Y + 53 + 65); directo({ w }); } }
     } };
   }), { f: { arriba: 280, abajo: 610, pie: 810 }, ty: 42 });
-  const dibR = new Map(), rel = es('rele'); fichas('RELÉS DE INTERFAZ', [...rel.map(u => { puesto.add(u); const [b, c] = u.cols; return { w: 170, dib(f, X, Y) { const z = pon(f, 'rele1', X, Y, { it: u.it, tag: u.tag, txt: din(u.tag, -58, -12, 9, { info: 1 }) }); fija(b.u, z.n[0]); fija(b.d, z.s[0]); fija(c.u, z.n[1]); fija(c.d, z.s[1]); dibR.set(u.it.id, { f, k: { [unK(b.u)[1]]: [z.n[0], -10], [unK(b.d)[1]]: [z.s[0], 10], [unK(c.u)[1]]: [z.n[1], -20], [unK(c.d)[1]]: [z.s[1], 20] } }); } }; }), ...conts.filter(u => !u.dibBob).map(u => ({ w: 130, dib: (f, X, Y) => bob(f, u, X, Y) }))], { f: { arriba: 290, abajo: 560, pie: 760 }, x: 110 });
+  const dibR = new Map(), rel = es('rele'); fichas('RELES CONTROL', [...rel.map(u => { puesto.add(u); const [b, c] = u.cols; return { w: 170, dib(f, X, Y) { const z = pon(f, 'rele1', X, Y, { it: u.it, tag: u.tag, txt: din(u.tag, -46, -40, 9, { info: 1 }) }); fija(b.u, z.n[0]); fija(b.d, z.s[0]); fija(c.u, z.n[1]); fija(c.d, z.s[1]); dibR.set(u.it.id, { f, k: { [unK(b.u)[1]]: [z.n[0], -10], [unK(b.d)[1]]: [z.s[0], 10], [unK(c.u)[1]]: [z.n[1], -20], [unK(c.d)[1]]: [z.s[1], 20] } }); } }; }), ...conts.filter(u => !u.dibBob).map(u => ({ w: 130, dib: (f, X, Y) => bob(f, u, X, Y) }))], { f: { arriba: 290, abajo: 560, pie: 760 }, x: 110, marco: (f, a, b) => caja(f, Math.max(30, a - 80), 90, Math.min(1290, b), 810, { d: 1 }) });
   for (const { a, b, t } of puentes(P, cat)) { const [i, j] = [a, b].sort((p, q) => p.x - q.x), p = dibR.get(i.id), q = dibR.get(j.id); if (!p || !q) continue; const [u, dy] = p.k[t], [v] = q.k[t]; // puente entre relés vecinos
     if (p.f === q.f && u.y === v.y && v.x > u.x) cond(u, v, K(a.id, t), [['v', dy], ['h', v.x - u.x], ['v', -dy]], null); else for (const [z, o] of [[u, j], [v, i]]) txt(z.f, z.x + 4, z.y + (dy > 0 ? 2 : -12), `PUENTE ${nomItem(o)}`, 5, { i: true }); }
   /* borneras de paso: un recuadro por función, un hilo recto por borne y su descripción abajo */
@@ -311,7 +334,7 @@ export function aCompact(P, cat, A, hojas, { rotulo = '', simbolos: S, fecha = '
     const w = P.wires.find(w => [w.a, w.b].some(k => unK(k)[0] === u.it.id)); linea(f, 745, 347, 765, 343 + fil.length * 20, { t: 'Ellipse' }); linea(f, 755, 347, 755, 285); linea(f, 755, 285, 795, 285); linea(f, 795, 285, 785, 275); if (w) { txt(f, 799, 268, cab(u) || u.tag, 9, { b: true }); txt(f, 762, 288, `${fil.length}x${mmT(w.mm)} mm²`, 7, { b: true, i: true }); }
   }
   const PU = { con: 'PUERTA', cable: false }; fichas('MANDO EN PUERTA', es('seta', 'pulsador', 'piloto').map(u => u.c.kind === 'seta' && u.cols.length === 2 ? ficha(u, 'emergencia2', null, { ...PU, dx: -15 }) : ficha(u, u.c.kind === 'piloto' ? 'lampara' : u.c.kind === 'seta' ? 'seta' : 'pulsador', null, PU)), PT);
-  apilados('COMUNICACIÓN Y PANEL', es('switch', 'hmi'));
+  apilados('COMUNICACIÓN Y PANEL', [...es('switch', 'hmi'), ...es('modulo').filter(u => u.c.red)]);
   apilados('EQUIPOS EN TERRENO', resto().filter(u => !u.borne && u.c.mount === 'field' && u.cols.some(q => alBorne.has(q.u) || alBorne.has(q.d))));
   apilados('OTROS EQUIPOS', resto().filter(u => !u.borne && u.cols.some(q => alBorne.has(q.u) || alBorne.has(q.d))));
 

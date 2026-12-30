@@ -25,14 +25,15 @@ export function localTerms(c) {
     for (const [ls, s] of [[c.top, 1], [c.bot, -1]]) ls.forEach((id, i) => pon(id, 18 * (i + 4 - ls.length) - 36, s * 37, 25, s)); memoT.set(key, out); return out;
   }
   if (c.kind === 'cm') { // polos cada 45 o 35 mm sobre las barras; el neutro va a la izquierda
+    if (c.kA) { const a = c.paso || (c.g ? 45 : 35), y = c.h / 2 - (c.g ? 15 : 11.5); for (const [ls, s] of [[c.top, 1], [c.bot, -1]]) ls.forEach((id, i) => pon(id, a * ((c.poles === 4 && !c.nder ? (i + 1) % 4 : i) - (c.poles - 1) / 2), s * y, c.g ? 32 : 24, s, [0, s * (c.g ? 24 : 18), 5])); memoT.set(key, out); return out; }
     const a = c.g ? 45 : 35; for (const [ls, s] of [[c.top, 1], [c.bot, -1]]) ls.forEach((id, i) => pon(id, a * (c.poles === 4 ? (i + 1) % 4 - 1.5 : i - 1), s * (c.g ? 112 : 69), c.g ? 32 : 24, s, [0, s * (c.g ? 24 : 18), 5])); memoT.set(key, out); return out;
   }
-  if (c.kind === 'psu' && c.id !== 'psasi' && !c.propio) { // conectores enchufables en el frente
+  if (c.kind === 'psu' && c.id !== 'psasi' && !c.propio && !c.gen) { // conectores enchufables en el frente
     c.top.forEach((id, i) => pon(id, 16 - c.w / 2, i < 4 ? 55 - i * 5.2 : 23 - (i - 4) * 4.4, c.d + 4, 1, [i * 1.9 - 4, 7, 5 + i * .6]));
     c.bot.forEach((id, i, a) => pon(id, 16 - c.w / 2, -28 - i * (a.length > 3 ? 6 : 8), c.d + 4, -1, [3 - i * 2.4, -7, 7 - i * .7])); memoT.set(key, out); return out;
   }
   if (c.kind === 'rep') { // barras escalonadas con tapa: entradas y salidas van todas por abajo
-    c.top.forEach((id, i) => pon(id, -60 + i * 8, 30 - i * 20, c.d * .5 + 8, -1, [0, -8, 9 - i * 2])); c.bot.forEach((id, i) => { const f = Math.floor(i / 14), k = i % 14; pon(id, -26 + k * 6.4 + f * 1, 30 - f * 20, c.d * .5 + 8, -1, [0, -8, 8 - f]); }); memoT.set(key, out); return out;
+    const n = c.bot.length / 4, e = c.w / 2 - 11.5, pe = c.w > 100 ? 8 : 4, x0 = c.w > 100 ? 45.5 : 25, pk = Math.min(6.4, (c.w - x0 - 8) / n); c.top.forEach((id, i) => pon(id, -e + i * pe, 30 - i * 20, c.d * .5 + 8, -1, [0, -8, 9 - i * 2])); c.bot.forEach((id, i) => { const f = Math.floor(i / n), k = i % n; pon(id, -c.w / 2 + x0 + k * pk + f * 1, 30 - f * 20, c.d * .5 + 8, -1, [0, -8, 8 - f]); }); memoT.set(key, out); return out;
   }
   const fila = (ls, s) => {
     const n = ls.length; if (!n) return;
@@ -207,7 +208,8 @@ export function rutear(P, cat) {
 
 /* ---------- colocación en riel ---------- */
 export function huecos(P, cat, rail, sin) {
-  const oc = P.items.filter(i => i.rail === rail.id && i.id !== sin && cat.get(i.ref)).map(i => { const w = cat.get(i.ref).w; return [i.x - w / 2, i.x + w / 2]; }).sort((a, b) => a[0] - b[0]);
+  const placa = i => { const c = cat.get(i.ref); return c.mount === 'plate' && Math.abs(i.y - rail.y) < c.h / 2 + 45; }; // lo atornillado a la placa también ocupa
+  const oc = P.items.filter(i => i.id !== sin && cat.get(i.ref) && (i.rail === rail.id || placa(i))).map(i => { const w = cat.get(i.ref).w; return [i.x - w / 2, i.x + w / 2]; }).filter(([a, b]) => b > rail.x && a < rail.x + rail.len).sort((a, b) => a[0] - b[0]);
   const g = []; let x = rail.x; for (const [a, b] of oc) { if (a > x + .01) g.push([x, a]); x = Math.max(x, b); } if (x < rail.x + rail.len) g.push([x, rail.x + rail.len]); return g;
 }
 export function encajar(P, cat, rail, w, x, sin) {

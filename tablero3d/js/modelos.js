@@ -4,7 +4,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { localTerms, RAILH, nomItem } from './electrico.js';
 import { enPuerta, rating, COL } from './catalogo.js';
-import { Lienzo, F } from './frentes.js';
+import { Lienzo, F, puertos } from './frentes.js';
 
 const MAT = new Map();
 export function mat(c, o = {}) { const k = c + JSON.stringify(o); if (!MAT.has(k)) MAT.set(k, new THREE.MeshStandardMaterial({ color: c, roughness: .62, metalness: 0, ...o })); return MAT.get(k); }
@@ -81,7 +81,7 @@ const B = {
     for (const s of [-1, 1]) { const n = c.top.length; for (let i = 0; i < n; i++) { const z = d * (.35 + .5 * i / Math.max(1, n - 1)), q = d * .5 / Math.max(1, n - 1) * .9; p.caja(w - 1, 15, q, 0, s * (a - 7.6 - (c.dosfilas ? 0 : 0)), z - q / 2, i % 2 ? '#e6e8e8' : '#cfd3d4', .4); p.cil(Math.min(2, w * .18), .3, 0, s * (a - .1), z, '#23272d', 'y', {}, 10); } }
   },
   rele(p, c) {
-    const { w, h, d } = c, wg = c.id === 'ssr', a = h / 2, col = wg ? '#6c7279' : '#9aa09f'; p.perfil([[0, -a * .5], [5, -a], [d * .72, -a], [d * .86, -a * .62], [d * .86, -a * .36], [d, -a * .34], [d, a * .34], [d * .86, a * .36], [d * .86, a * .62], [d * .72, a], [5, a], [0, a * .5]], w - .3, col);
+    const { w, h, d } = c, wg = c.wg || c.id === 'ssr', a = h / 2, col = wg ? '#6c7279' : '#9aa09f'; p.perfil([[0, -a * .5], [5, -a], [d * .72, -a], [d * .86, -a * .62], [d * .86, -a * .36], [d, -a * .34], [d, a * .34], [d * .86, a * .36], [d * .86, a * .62], [d * .72, a], [5, a], [0, a * .5]], w - .3, col);
     for (const s of [-1, 1]) for (const k of [0, 1]) { p.caja(w * .6, 3, 2, 0, s * a * (.72 + .18 * k), d * (.82 - .07 * k), wg ? '#f07d1a' : '#e9ebea', .3); } p.cil(1, .7, 0, a * .3, d - .1, '#48e06a', 'z', { emissive: '#1f9a3f' }, 10);
   },
   modulo(p, c) {
@@ -101,20 +101,20 @@ const B = {
     const z = d * .66, W = w * .55; p.caja(W + 4, 9, 14, 0, h / 2 + 4, z - 7, '#3f9d4a', .8); for (const t of localTerms(c)) { p.cil(1.8, .4, t.x, h / 2 + 5, z + 7, '#c9ced4', 'z', METAL, 12); p.caja(3, 3, .3, t.x, h / 2 + 1.6, z + 7, '#123c18', .1); }
   },
   vdf(p, c) {
-    const { w, h, d } = c; p.caja(w, h * .98, 4, 0, 0, 0, '#9aa1a9', .5, METAL); if (c.id !== 'pf525') { p.caja(w - 1, h * .96, d - 4, 0, 0, 3, '#3a4049', 3); return; }
+    const { w, h, d } = c; p.caja(w, h * .98, 4, 0, 0, 0, '#9aa1a9', .5, METAL); if (!c.pf) { p.caja(w - 1, h * .96, d - 4, 0, 0, 3, '#3a4049', 3); return; }
     p.caja(w - 1, h - 2, d * .72, 0, 0, 4, '#24272b', 1.5); for (const s of [-1, 1]) for (let i = 0; i < 9; i++) p.caja(1, h * .5, 3, s * (w / 2 - .4), h * .12, 24 + i * 9, '#0c0d0f', .2);
     p.caja(w - 1, h * .42, d * .3, 0, h * .285, d * .7 - .4, '#1d2024', 3); p.caja(w - 1, h * .57, d * .3 - 2, 0, -h * .21, d * .7, '#ecedec', 3); p.cil(5.6, 9, 18, h / 2 - 18, d - 1, '#2e3339', 'z', {}, 24); p.caja(1, 5, .5, 18, h / 2 - 16, d + 8, '#fff', .1); for (let i = 0; i < 8; i++) p.caja(w * .7, 1, 3, 0, h / 2 - .5, 30 + i * 9, '#0c0d0f', .2);
   },
   ench(p, c) { if (c.id === 'enchph') { const { w, h, d } = c, g = '#a9aeb3'; p.perfil(modular(h, d - 3, .7), w - .4, g); p.caja(w - 1, 50, 4, 0, 0, d - 4, g, 2); p.caja(24, 40, .5, 0, 0, d, '#8f959b', 4); p.caja(22, 38, .6, 0, 0, d + .1, '#9ba1a7', 4); for (const s of [-1, 0, 1]) { p.cil(3.4, .4, 0, s * 9.5, d + .7, '#7c8289', 'z', {}, 20); p.cil(2.4, .5, 0, s * 9.5, d + .8, '#101114', 'z', {}, 18); } this.bocas(p, c); return; } const { w, h, d } = c; p.perfil(modular(h, d, .66), w - .4, '#f1f1ee'); p.caja(w - 5, 46, 1.4, 0, 0, d - .5, '#fdfdfb', 1); for (const s of [-1, 0, 1]) { p.cil(3.2, .3, 0, s * 9.5, d + 1.3, '#d5d6d3', 'z', {}, 18); p.cil(2.3, .3, 0, s * 9.5, d + 1.5, '#101114', 'z', {}, 16); } this.bocas(p, c); },
-  vent(p, c) { p.caja(c.w, c.h, 8, 0, 0, 0, '#d4d8dc', 2); for (let i = 0; i < 11; i++) p.caja(c.w * .82, 5, 3, 0, c.h * .38 - i * c.h * .076, 7, '#8f969e', .6); p.cil(c.w * .4, 60, 0, 0, -62, '#2c3138'); },
+  vent(p, c) { p.caja(c.w, c.h, 8, 0, 0, 0, '#d4d8dc', 2); for (let i = 0; i < 11; i++) p.caja(c.w * .82, 5, 3, 0, c.h * .38 - i * c.h * .076, 7, '#8f969e', .6); if (!c.pasivo) p.cil(c.w * .4, 60, 0, 0, -62, '#2c3138'); },
   piloto(p, c, it) { const k = { verde: '#25b14c', rojo: '#d2232a', azul: '#1f5fd0', amarillo: '#f2c200', blanco: '#f3f4f6' }[it?.o?.color] || '#25b14c', pil = c.kind === 'piloto'; p.cil(14.5, 3, 0, 0, 0, '#aab1b9', 'z', METAL, 32); p.cil(11.5, pil ? 8 : 5, 0, 0, 3, k, 'z', pil ? { emissive: k, emissiveIntensity: .35, transparent: true, opacity: .92 } : {}, 32); p.caja(28, 38, 42, 0, 0, -44, '#3a3f47', 1); },
   seta(p, c) { p.cil(30, 1, 0, 0, 0, '#f2c500', 'z', {}, 40); p.cil(12, 12, 0, 0, 1, '#aab1b9', 'z', METAL, 28); p.cil(20, 10, 0, 0, 13, '#d2232a', 'z', {}, 36); p.caja(30, 40, 42, 0, 0, -44, '#3a3f47', 1); },
   secp(p, c) { // placa y manilla por delante de la puerta; cuerpo y polo de neutro por detrás
     const x = c.poles === 4 ? -10 : 0, k = '#2b3036'; p.caja(60, 60, 5, x, 0, 0, '#f2c500', 3); p.cil(21, 7, x, 0, 5, '#d2232a', 'z', {}, 40); p.caja(13, 44, 22, x, 0, 12, '#d2232a', 4); p.caja(2, 13, .5, x, 13, 34, '#f7f7f5', .1);
-    p.caja(58, 74, 46, x, 0, -52, k, 2); p.caja(46, 46, 6, x, 0, -7, '#8b929a', 1); if (c.poles === 4) p.caja(19, 83, 46, 30, 0, -52, '#3f7fd6', 1.5);
+    p.caja(58, 74, 46, x, 0, -52, k, 2); p.caja(46, 46, 6, x, 0, -7, '#8b929a', 1); if (c.poles === 4) p.caja(19, 83, 46, 30, 0, -52, c.serie ? '#4a525b' : '#3f7fd6', 1.5);
     for (const t of localTerms(c)) p.cil(3.4, 1, t.x, t.y, -53, '#c9ced4', 'z', METAL, 14);
   },
-  hmi(p, c) { p.caja(c.w, c.h, 6, 0, 0, 0, '#2b3036', 4); p.caja(156, 88, .4, 0, 9, 6, '#0d1013', .1); p.caja(c.w - 24, c.h - 26, c.d - 6, 0, 0, -c.d + 6, '#5b626b', 1); },
+  hmi(p, c) { if (c.panel) { p.caja(c.w, c.h, 6, 0, 0, 0, '#23272c', 4); p.caja(c.w - 24, c.h - 26, c.d - 6, 0, 0, -c.d + 6, '#5b626b', 1); return; } p.caja(c.w, c.h, 6, 0, 0, 0, '#2b3036', 4); p.caja(156, 88, .4, 0, 9, 6, '#0d1013', .1); p.caja(c.w - 24, c.h - 26, c.d - 6, 0, 0, -c.d + 6, '#5b626b', 1); },
   campo(p, c) {
     const { w, h, d } = c; if (c.id === 'motor') { p.cil(24, 62, -2, -8, 26, '#39618f', 'x', {}, 28); for (let i = 0; i < 9; i++) p.cil(26, 1.6, -28 + i * 6.4, -8, 26, '#39618f', 'x', {}, 28); p.cil(5, 24, 38, -8, 26, '#b9bfc6', 'x', METAL); p.caja(34, 16, 24, -4, 22, 14, '#2f5178', 2); p.caja(60, 5, 44, 0, -34, 4, '#2f5178', 1); }
     else if (c.id === 'sens') { p.cil(6, 30, 0, -6, 20, '#c9ced4', 'y', METAL); p.cil(7.5, 6, 0, -6, 20, '#8b929a', 'y', METAL, 6); p.cil(5.4, 5, 0, -22, 20, '#2f7fd0', 'y'); p.cil(5, 10, 0, 13, 20, '#22262d', 'y'); }
@@ -123,8 +123,16 @@ const B = {
     else { p.caja(w, h, d, 0, 0, 0, '#d7dbe0', 2); p.caja(w - 8, h - 8, 1, 0, 0, d, '#eef0f3', 1); p.caja(3, 12, 3, w / 2 - 9, 0, d + 1, '#3a3f47', .5); }
   },
   cm(p, c) { // caja moldeada sin malla del fabricante
+    if (c.kA) { const w = c.w, h = c.h, n = c.poles, a = w / n, b = c.brand.startsWith('Schneider') ? '#3d4149' : c.brand.startsWith('Siemens') ? '#5b656e' : '#6a6f73', x = c.nder || n === 3 ? 0 : a / 2, z = c.d - (c.g ? 14 : 8); p.caja(w, h * .74, z, 0, 0, 0, b, 1.5); p.caja(w, h, z * .2, 0, 0, 0, b, 1); for (let i = 0; i <= n; i++) p.caja(4, h, z * .85, (i - n / 2) * (w - 4) / n, 0, 0, b, .6); p.caja(w * .84, h * .5, c.g ? 14 : 8, 0, -h * .06, z, b, 2); p.caja(a * .9, h * .2, 1, x, h * .06, c.d, '#1b1d21', 1); p.caja(a * .5, h * .06, 22, x, h * .08, c.d, '#111316', 1.5); for (const t of localTerms(c)) p.caja(a * .4, h * .1, 4, t.x, t.y, t.z - 5, '#c3c7cb', .4, METAL); return; }
     const k = c.g ? 1 : .63, z = c.g ? 110 : 86, dx = (c.poles - 3) * (c.g ? 22.5 : 17.5), s = '#3d4149'; p.caja(c.w, c.h * .74, z, 0, 0, 0, s, 1.5); p.caja(c.w, c.h, z * .2, 0, 0, 0, s, 1); for (let i = 0; i <= c.poles; i++) p.caja(5, c.h, z * .85, (i - c.poles / 2) * (c.w - 5) / c.poles, 0, 0, s, .6);
     p.caja(122 * k, 116 * k, 8 * k, dx + 3 * k, 19 * k, z, s, 2); for (const t of localTerms(c)) p.caja(22 * k, 30 * k, 4, t.x, t.y, t.z - 5, '#c3c7cb', .4, METAL); p.caja(26 * k, 14 * k, 42 * k, dx - 1.5 * k, 2 * k, z + 8 * k, '#1b1d21', 2);
+  },
+  gen(p, c) { // caja con bornes arriba y abajo, puertos de red y perilla según el equipo
+    const { w, h, d } = c, k = c.cuerpo || '#c4cad2'; p.caja(w - .4, h, d - 5, 0, 0, 0, k, 1.4); p.caja(w - .8, Math.max(8, h - (h > 50 ? 30 : 12)), 5, 0, 0, d - 5, k, .8);
+    const T = localTerms(c), px = c.brand === 'Phoenix Contact' || c.brand === 'WAGO'; for (const s of [1, -1]) { const L = T.filter(t => t.s === s); if (!L.length) continue; if (!c.dosfilas) p.caja(w - 2, Math.min(13, h * .2), 4, 0, s * (h / 2 - Math.min(7.5, h * .12)), d - 7, px ? '#2f3338' : '#20242a', .6); for (const t of L) { const r = Math.min(2, w / L.length * .32, w * .3); p.cil(r, .7, t.x, c.dosfilas ? s * (h / 2 - 2) : t.y, c.dosfilas ? t.z : d - 3, px ? '#f07d1a' : '#b4bac1', 'z', px ? {} : METAL, 12); } }
+    if (c.dosfilas) for (const s of [1, -1]) p.caja(w * .82, 9, d * .5, 0, s * (h / 2 - 4), d * .36, '#dfe2e2', .6);
+    if (c.perilla) p.cil(9, 6, 0, -4, d, '#2c3036', 'z', {}, 28);
+    for (const [x, y] of puertos(c)) this.rj(p, x, y, d);
   },
   libre(p, c) { p.caja(c.w - .4, c.h, c.d, 0, 0, 0, '#c4cad2', 1.5); p.caja(c.w - 5, c.h * .5, 1, 0, 0, c.d - .3, '#eef0f3', .6); for (const t of localTerms(c)) p.cil(Math.min(2.2, c.w / 8), .8, t.x, t.y, c.d - .4, '#6d747d', 'z', METAL, 10); }
 };
@@ -152,26 +160,26 @@ function etiqueta(lineas, w, h) {
 
 /* ---------- impresiones del fabricante: [dibujo, ancho, alto, x, y, z fijo] ---------- */
 const IMP = {
-  cm: c => { const k = c.g ? 1 : .655, dx = (c.poles - 3) * (c.g ? 22.5 : 17.5); return [['cmRot', 28 * k, 82 * k, dx + (c.g ? -44 : -26), c.g ? 34 : 14.5, 'max'], ['cmIO', 12 * k, 72 * k, dx + (c.g ? 23 : 13.5), c.g ? 23 : 12.5, 'max'], ['cmOff', c.g ? 24 : 12.4, c.g ? 9 : 5.4, dx - (c.g ? 1.4 : .8), c.g ? 49 : 32, 'max'], ['cmTrip', 52 * k, 9 * k, dx + (c.g ? 4 : 2.4), c.g ? -33 : -22.5, 'max'], ['cmPan', c.w - (c.g ? 14 : 12), c.g ? 38 : 20, 0, c.g ? -67 : -41.5, 'max']]; },
+  cm: c => { if (c.kA) return [['cmX', c.w * .78, c.h * (c.m3d ? .15 : .17), 0, -c.h * (c.m3d ? .228 : .2), 'max']]; const k = c.g ? 1 : .655, dx = (c.poles - 3) * (c.g ? 22.5 : 17.5); return [['cmRot', 28 * k, 82 * k, dx + (c.g ? -44 : -26), c.g ? 34 : 14.5, 'max'], ['cmIO', 12 * k, 72 * k, dx + (c.g ? 23 : 13.5), c.g ? 23 : 12.5, 'max'], ['cmOff', c.g ? 24 : 12.4, c.g ? 9 : 5.4, dx - (c.g ? 1.4 : .8), c.g ? 49 : 32, 'max'], ['cmTrip', 52 * k, 9 * k, dx + (c.g ? 4 : 2.4), c.g ? -33 : -22.5, 'max'], ['cmPan', c.w - (c.g ? 14 : 12), c.g ? 38 : 20, 0, c.g ? -67 : -41.5, 'max']]; },
   mcb: c => [['mcb', c.w - .7, 17.2, 0, 14.6]], rcd: c => [['rcd', c.w - .7, 17.2, 0, 14.6]], gmot: (c, ml) => [['gmot', 42.5, 19.4, 0, -11.2, 'max'], ...(ml ? [['boton', 7, 7, -2.8, 6.2, 'max']] : [])], pfus: () => [['pfus', 16.6, 19, 0, -9, 'max']], sec: () => [['sec', 88, 40, 0, 0, 63]], spd: c => [['spd', c.w - .8, 18, 0, 13, c.d + .7]],
   cont: (c, ml) => c.seg ? [['contS', c.w - 1, c.h * .46, 0, 0]] : [['cont', c.w - 1.2, 28.6, 0, 0]], rseg: c => [c.id === 'xpsuaf' ? ['xpsuaf', c.w - 1, 95, 0, 0] : c.id === 'psr' ? ['psr', c.w - 1.4, 71, 0, 0] : ['bws', c.w - 1.4, 60, 0, 0]], rele: c => [['rele', c.w - .8, c.h * .33, 0, 0]],
   psu: c => c.id === 'psasi' ? [['asi', c.w - 2, 92, 0, 0]] : [['psu', c.w - 1.4, 129, 0, 0, c.d + .05]], modulo: c => c.id === 'plc' ? [['s7', c.w - 1.2, 74, 0, 0]] : c.id === 'gwasi' ? [['gw', c.w, c.h, 0, 0, c.d - .8]] : [['io', c.w - 1.2, c.h * .55, 0, 0]],
-  switch: c => [['sw', c.w - .8, c.h - 1, 0, 0, c.d + .1]], vdf: (c, ml) => c.id === 'pf525' ? [['pf', c.w - 2, c.h - 3, 0, 0, c.d]] : !ml ? [['vdf', c.w * .8, c.h * .4, 0, c.h * .2]] : c.id === 'vdf1' ? [['atvd', 34, 12, 16, 58, 'max'], ['atv', 64, 26, 16, -16]] : [['atvd', 34, 12, 31, 72, 'max'], ['atv', 62, 26, 31, -16]], enchufe: c => c.id === 'enchph' ? [['enchph', 42, 49, 0, 0, c.d + .15]] : [['ench', c.w - 5.4, 45, 0, 0, c.d + 1]], ptfix: c => [['ptfix', 4.2, 44, 0, -2, c.d + .1]], rep: c => [['rep', c.w - 4, c.h - 4, 0, 0, c.d + .6]], hmi: c => [['ktp', c.w - 5, c.h - 5, 0, 0, 6.5]], secp: c => [['secp', 58, 58, c.poles === 4 ? -10 : 0, 0, 5.1]], seta: () => [['pe', 60, 60, 0, 0, .8]]
+  switch: c => [['sw', c.w - .8, c.h - 1, 0, 0, c.d + .1]], vdf: (c, ml) => c.pf ? [['pf', c.w - 2, c.h - 3, 0, 0, c.d]] : !ml ? [['vdf', c.w * .8, c.h * .4, 0, c.h * .2]] : c.id === 'vdf1' ? [['atvd', 34, 12, 16, 58, 'max'], ['atv', 64, 26, 16, -16]] : [['atvd', 34, 12, 31, 72, 'max'], ['atv', 62, 26, 31, -16]], enchufe: c => c.id === 'enchph' ? [['enchph', 42, 49, 0, 0, c.d + .15]] : [['ench', c.w - 5.4, 45, 0, 0, c.d + 1]], ptfix: c => [['ptfix', 4.2, 44, 0, -2, c.d + .1]], rep: c => [['rep', c.w - 4, c.h - 4, 0, 0, c.d + .6]], hmi: c => [[c.panel ? 'panel' : 'ktp', c.w - 5, c.h - 5, 0, 0, 6.5]], secp: c => [['secp', 58, 58, c.poles === 4 ? -10 : 0, 0, 5.1]], seta: () => [['pe', 60, 60, 0, 0, .8]]
 };
 const RAY = new THREE.Raycaster();
 function zFrente(base, w, h, x, y, mx) { base.updateMatrixWorld(true); const z = []; for (let i = 0; i < 5; i++) for (let j = 0; j < 5; j++) { RAY.set(new THREE.Vector3(x + w * (i - 2) * .19, y + h * (j - 2) * .19, 2000), new THREE.Vector3(0, 0, -1)); const q = RAY.intersectObject(base, true)[0]; if (q) z.push(q.point.z); } z.sort((a, b) => a - b); return z.length ? z[mx ? z.length - 1 : Math.floor(z.length * .6)] : 0; }
 const PR = new Map();
 function impresos(c, it, base, ml) {
   const o = it?.o || c.def || {}, k = [c.id, c.w, c.h, c.d, c.name, c.brand, c.code, o.In, o.curva, o.sens, o.tipo, o.ir, c.kind === 'sec' ? o.color : ''].join('|'); let L = PR.get(k); if (L && L.ml === ml) return L; if (PR.size > 160) { for (const l of PR.values()) for (const m of l) { m.material.map.dispose(); m.material.dispose(); m.geometry.dispose(); } PR.clear(); }
-  const lib = c.propio && !ml, lista = lib ? [['libre', Math.max(4, c.w - 3), c.h * .5, 0, 0]] : c.propio || ml?.de ? [] : IMP[c.kind]?.(c, ml) || [];
+  const lib = c.propio && !ml, lista = lib ? [['libre', Math.max(4, c.w - 3), c.h * .5, 0, 0]] : c.gen ? [ml ? ['gen', c.w * .88, c.h * .4, 0, 0, 'max'] : ['gen', c.w - 1.4, Math.max(8, c.h - (c.h > 50 ? 31 : 13)), 0, 0, c.d]] : c.propio || ml?.de ? [] : IMP[c.kind]?.(c, ml) || [];
   L = lista.map(([f, w, h, x, y, z]) => { const q = new Lienzo(w, h); F[f](q, c, o); const m = q.malla(); m.position.set(x, y, (typeof z === 'number' ? z : zFrente(base, w, h, x, y, z)) + .12); return m; }); L.ml = ml; PR.set(k, L); return L;
 }
 /* dónde va la etiqueta del equipo: [y, alto, z o null para apoyarla en el frente] */
-const ETI = { cm: c => c.g ? [88, 9] : [48.5, 7], mcb: [-27.4, 6], rcd: [-27.4, 6], gmot: [-27, 7], pfus: [-24, 5.4], sec: [-34, 5.6, 36.6, 13.4], spd: [-34, 7], cont: c => [-c.h * .31, 7], rseg: c => c.id === 'xpsuaf' ? [15, 6.4] : [c.id === 'psr' ? 31 : 13, 5], psu: c => c.id === 'psasi' ? [-41, 9] : [-15.4, 6.4], modulo: c => c.id === 'plc' ? [18, 8] : c.id === 'gwasi' ? [40, 0] : [-23, 8], switch: c => [-c.h / 2 + 6.5, 7], vdf: c => c.id === 'pf525' ? [-22, 9] : [c.h * .08, 10], enchufe: [-31, 7], rep: [-41, 7] };
+const ETI = { cm: c => c.kA ? [c.h * .29, 7] : c.g ? [88, 9] : [48.5, 7], mcb: [-27.4, 6], rcd: [-27.4, 6], gmot: [-27, 7], pfus: [-24, 5.4], sec: [-34, 5.6, 36.6, 13.4], spd: [-34, 7], cont: c => [-c.h * .31, 7], rseg: c => c.id === 'xpsuaf' ? [15, 6.4] : [c.id === 'psr' ? 31 : 13, 5], psu: c => c.id === 'psasi' ? [-41, 9] : [-15.4, 6.4], modulo: c => c.id === 'plc' ? [18, 8] : c.id === 'gwasi' ? [40, 0] : [-23, 8], switch: c => [-c.h / 2 + 6.5, 7], vdf: c => c.pf ? [-22, 9] : [c.h * .08, 10], enchufe: [-31, 7], rep: [-41, 7] };
 const GEO = new Map(), ZE = new Map();
 export function modelo(c, it, mallas) {
   const G = new THREE.Group(), color = it?.o?.color || '', key = c.id + '|' + color + '|' + [c.w, c.h, c.d, c.rev || 0]; let base = GEO.get(key); const ml = mallas.get(c.id);
-  if (!base || base.userData.ml !== ml) { if (ml) base = mallaGrupo(ml, c, it); else { const p = new Pieza(), f = c.propio ? 'libre' : CUAL[c.kind] || c.kind; (B[f] || B.libre).call(B, p, c, it); base = p.grupo(); } base.userData.ml = ml; GEO.set(key, base); ZE.delete(key); }
+  if (!base || base.userData.ml !== ml) { if (ml) base = mallaGrupo(ml, c, it); else { const p = new Pieza(), f = c.propio ? 'libre' : c.gen ? 'gen' : CUAL[c.kind] || c.kind; (B[f] || B.libre).call(B, p, c, it); base = p.grupo(); } base.userData.ml = ml; GEO.set(key, base); ZE.delete(key); }
   G.add(base.clone()); for (const m of impresos(c, it, base, ml)) G.add(m.clone());
   if (enPuerta(c, it?.o)) { const p = new Pieza(), x = (c.poles - 3) * 17.5; p.caja(86, 66, 34, x, 1, c.d - 32, '#23272d', 3); p.cil(14, 8, x, 1, c.d + 2, '#8b929a', 'z', METAL, 28); G.add(p.grupo()); }
   const t = it ? nomItem(it) : ''; if (t && c.kind !== 'tope') {
@@ -180,7 +188,7 @@ export function modelo(c, it, mallas) {
     else if (it.pos || c.kind === 'fusb') { const l = etiqueta([it.pos ? String(it.pos) : t], it.pos ? 4.6 : 15, Math.min(5.6, c.w - 1)); if (!it.pos) l.rotation.z = Math.PI / 2; l.position.set(0, 0, c.d + (c.kind === 'fusb' ? .4 : .9)); G.add(l); }
     else if (c.kind === 'ptfix') { const l = etiqueta([t], 14, 5); l.position.set(6.4, 23.6, c.d + .5); G.add(l); }
     else if (c.w < 14) { const l = etiqueta([t], c.kind === 'rele' ? 15 : 17, Math.min(5, c.w - 1)); l.rotation.z = Math.PI / 2; const y = c.kind === 'rele' ? -c.h * .25 : -29; if (!ZE.has(key)) ZE.set(key, zFrente(base, 2, 8, 0, y)); l.position.set(0, y, ZE.get(key) + 2.4); G.add(l); }
-    else { const e = c.propio || ml?.de ? [c.h * .32, 7] : (typeof ETI[c.kind] === 'function' ? ETI[c.kind](c) : ETI[c.kind]) || [0, 8], gw = c.id === 'gwasi', psu = c.kind === 'psu' && c.id !== 'psasi', h = gw ? 6 : e[1], w = e[3] || (gw ? 30 : psu ? Math.min(24, c.w - 12) : Math.min(c.w - 2, h * 4.4)), x = e[2] ?? (gw ? -37 : psu ? 3.4 : 0); if (!ZE.has(key)) ZE.set(key, zFrente(base, w * .8, h, x, e[0])); const l = etiqueta([t], w, h); l.position.set(x, e[0], Math.max(ZE.get(key), gw || c.id === 'pf525' ? c.d - .2 : 0) + .45); G.add(l); }
+    else { const e = c.gen ? [-c.h / 2 + 14, Math.min(6, c.h * .1)] : c.propio || ml?.de ? [c.h * .32, 7] : (typeof ETI[c.kind] === 'function' ? ETI[c.kind](c) : ETI[c.kind]) || [0, 8], gw = c.id === 'gwasi', psu = c.kind === 'psu' && c.id !== 'psasi', h = gw ? 6 : e[1], w = e[3] || (gw ? 30 : psu ? Math.min(24, c.w - 12) : Math.min(c.w - 2, h * 4.4)), x = e[2] ?? (gw ? -37 : psu ? 3.4 : 0); if (!ZE.has(key)) ZE.set(key, zFrente(base, w * .8, h, x, e[0])); const l = etiqueta([t], w, h); l.position.set(x, e[0], Math.max(ZE.get(key), gw || c.pf ? c.d - .2 : 0) + .45); G.add(l); }
   }
   G.userData.item = it?.id; return G;
 }

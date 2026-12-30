@@ -57,16 +57,35 @@ export function leerBOM(hojas) { // hojas: [{name, rows:[[...]]}]
   return out;
 }
 const num = (t, re) => { const m = t.match(re); return m ? parseFloat(m[1].replace(',', '.')) : null; };
+// códigos de los equipos de equipos.js; van antes que los genéricos
+const NUEVOS = [[/ez9r3?6?225/, 'ez9r2'], [/140mt?-d/, 'gm140'], [/gw\s?96\s?206/, 'pfus85'], [/2908261/, 'ptcb'], [/2905340/, 'spdval'], [/952\s?310/, 'spddehn'], [/\bga0(40|63)c/, 'secga'], [/\bp[13]-(32|63)\/ea/, 'secpe'], [/3ld25/, 'sec3ld'],
+  [/2204-?1201/, 'b4p'], [/2204-?1204/, 'b4np'], [/2204-?1207/, 'b4pep'], [/2206-?1201/, 'b6p'], [/2210-?1201/, 'b10p'], [/2210-?1204/, 'b10np'], [/2210-?1207/, 'b10pep'], [/2[02]02-?1301/, 'b25x3'], [/2[02]02-?1401/, 'b25x4'], [/281-?611/, 'fus281'], [/2002-?1611/, 'fusb'], [/2002-?2611/, 'fus2p'], [/2[02]06-?8031/, 'dis6'], [/lgy41[06]0/, 'rep100'], [/lgy41256/, 'rep125'], [/400405/, 'rep100l'], [/bmqm41/, 'rep100b'], [/441821|\b01926\b/, 'barra6'], [/441822|\b01927\b/, 'barraPE'], [/441823/, 'barra18'], [/249-?116/, 'tope6'],
+  [/1159037/, 'ps3_5'], [/1159045/, 'ps3_40t'], [/2902992/, 'psuno'], [/ndr-240-24/, 'psndr'], [/mdr-60-48/, 'ps48'], [/6ep3437/, 'pssitop'], [/6ep1332/, 'pm1207'], [/2907160/, 'psups5'], [/2907161/, 'psups10'], [/2320296/, 'bat13'], [/2320306/, 'bat34'], [/dcdc48/, 'dcdc'],
+  [/857-?304/, 'rele857'], [/788-?312/, 'rele788'], [/858-?304/, 'rele858'], [/857-?7[23]4/, 'ssr'], [/100s-c23/, 'contS23'], [/2903918/, 'elr'], [/2963912/, 'psresam'], [/1487649/, 'psruni'], [/2702973/, 'psrct'], [/1085351|flx3-cpuc/, 'flxcpu'], [/1085354|flx3-xtdo/, 'flxio'],
+  [/6es7\s?214-1af40/, 'plcf'], [/6es7\s?226-6ba/, 'smfdi'], [/6es7\s?226-6da/, 'smfdq'], [/6es7\s?241-1ch/, 'cm1241'], [/5069-l320/, 'cl320'], [/5069-l330/, 'cl330'], [/5069-ib16/, 'ib16'], [/5069-ob16/, 'ob16'], [/1769-l30/, 'l30er'], [/1769-iq16/, 'iq16'], [/1769-ob16/, 'oq16'], [/2080-l50e/, 'mic850'], [/2085-iq16/, 'miciq'], [/2085-ob16/, 'micob'], [/2080-ps120/, 'micps'], [/2688394/, 'axlbk'], [/1088127/, 'axldi'], [/1088129/, 'axldo'], [/dsqc\s?1030/, 'dsqc1030'], [/dsqc\s?1031/, 'dsqc1031'], [/dsqc\s?2000|3hna027579/, 'dsqc2000'], [/bwu3884/, 'asi16'], [/bwu2490/, 'asi88'], [/bwu3427/, 'asiseg'], [/1085039/, 'sw5'], [/1085256|1085165/, 'sw8n'], [/6gk5008/, 'swxb'], [/1783-usp2sg8/, 'swstx'], [/1783-etap/, 'etap'], [/sitemanager/, 'secomea'],
+  ...['a2p5', 'a4p8', 'a8p0', 'a011', 'd2p3', 'd010', 'd024'].map(x => [RegExp('25b-?' + x), 'pf' + x]), [/atv320u0[4-7]m2/, 'atv320m'], [/6sl3244-0bb1|\bcu240e/, 'g120'], [/1321-3r/, 'react'],
+  [/2711r-t7t/, 'pv800'], [/6av2128-3mb/, 'mtp12'], [/1190421/, 'tp156'], [/idp5915/, 'nod15'], [/icp69215/, 'nod21'], [/uno-2484/, 'pcbox'], [/3240\.?100/, 'vent255'], [/19-13-5522/, 'vent120'], [/3240\.?200/, 'celosia'], [/51061060|termostato/, 'termo'], [/4127\.?010/, 'finpta'], [/t5led/, 'luzt'],
+  [/ctm-l2/, 'tranca'], [/\bc4p-s/, 'barrE'], [/\bc4p-e/, 'barrR'], [/er1032|pull ?cord/, 'pull'], [/drivecontrol/, 'dctrl'], [/bwu4977/, 'asi67'], [/bw2773/, 'peasi']];
+// familias.js: se reconocen por su código exacto (sin guiones ni espacios)
+const pega = s => s.toLowerCase().replace(/[\s.\-\/]/g, ''), COD = new Map();
+for (const c of BASE) if (c.auto) { if (c.code) COD.set(pega(c.code), { ref: c.id, o: null }); for (const [I, k] of Object.entries(c.cods || {})) COD.set(pega(k), { ref: c.id, o: { In: +I } }); }
+function porCodigo(txt) {
+  const p = String(txt).toLowerCase().split(/[\s,;()|]+/).filter(Boolean); let m = null;
+  for (let i = 0; i < p.length; i++) for (let n = 1; n <= 3 && i + n <= p.length; n++) { const k = pega(p.slice(i, i + n).join('')), r = COD.get(k) || COD.get(k.replace(/r1$/, '') + 'r1'); if (r && k.length >= 6 && (!m || k.length > m.k)) m = { r, k: k.length }; }
+  return m && { ref: m.r.ref, o: m.r.o && { ...m.r.o } };
+}
 export function clasificar(txt) {
   const t = ' ' + sinT(txt) + ' ', no = { ref: null, o: null }, r = (ref, o = null) => ({ ref, o });
-  const cod = [[/2903148/, 'ps5'], [/2903149/, 'ps10'], [/2903151/, 'ps20'], [/2903155/, 'ps20t'], [/bw4219/, 'psasi'], [/bwu2539|bwu2548/, 'bwu2539'], [/bwu3866|bwu3849|bwu2700/, 'gwasi'], [/psr-mc40|2700570/, 'psr'], [/xpsuaf/, 'xpsuaf'], [/100s-c09/, 'contS'], [/2202-1611/, 'fusb'], [/2202-1201/, 'borne25'], [/2202-1204/, 'borneN'], [/2202-1207/, 'bornePE'], [/857-724/, 'ssr'], [/25b-/, 'pf525'], [/ptfix/, 'ptfix'], [/2702324/, 'sw8'], [/1085255/, 'sw16'], [/e80am/, 'ench'], [/804126|804132|\beo-l\//, 'enchph'], [/lc1d09/, 'cont9'], [/atv320u(04|06|07|11)/, 'vdf1'], [/atv320u(15|22|30|40)/, 'vdf2']].find(([re]) => re.test(t));
+  const fam = porCodigo(txt); if (fam) return fam;
+  const cod = [...NUEVOS, [/2903148/, 'ps5'], [/2903149/, 'ps10'], [/2903151/, 'ps20'], [/2903155/, 'ps20t'], [/bw4219/, 'psasi'], [/bwu2539|bwu2548/, 'bwu2539'], [/bwu3866|bwu3849|bwu2700/, 'gwasi'], [/psr-mc40|2700570/, 'psr'], [/xpsuaf/, 'xpsuaf'], [/100s-c09/, 'contS'], [/2202-1611/, 'fusb'], [/2202-1201/, 'borne25'], [/2202-1204/, 'borneN'], [/2202-1207/, 'bornePE'], [/857-724/, 'ssr'], [/25b-/, 'pf525'], [/ptfix/, 'ptfix'], [/2702324/, 'sw8'], [/1085255/, 'sw16'], [/e80am/, 'ench'], [/804126|804132|\beo-l\//, 'enchph'], [/lc1d09/, 'cont9'], [/atv320u(04|06|07|11)/, 'vdf1'], [/atv320u(15|22|30|40)/, 'vdf2']].find(([re]) => re.test(t));
   const P = num(t, /(\d)\s*(?:p\b|x\s*[bcd]?\s*\d)/) || (/tetrapol/.test(t) ? 4 : /tripol|trifas/.test(t) ? 3 : /bipol/.test(t) ? 2 : /unipol|monopol/.test(t) ? 1 : null);
   const In = num(t, /(?:x|\b)[bcd]?\s*(\d+(?:[.,]\d+)?)\s*a\b/), cv = (t.match(/\b(?:\dx)?([bcd])\s?\d{1,2}\s*a?\b/) || t.match(/curva\s*([bcd])/) || [])[1];
-  if (cod) return r(cod[1]);
+  if (cod) { const c = BASE.find(x => x.id === cod[1]), I = c.opts?.In, n = I && ({ secga: num(t, /ga0(\d\d)c/), secpe: num(t, /p[13]-(\d\d)/) }[c.id] || In); return r(c.id, n && I.includes(n) ? { In: n } : null); }
   const lv = t.match(/lv4(29|30|31|32)(\d{3})/), cm = (na, I, p) => { const g = I > 250; return r(`nsx${na ? 'na' : ''}${g ? 630 : 250}_${p === 4 ? 4 : 3}`, { In: (g ? [400, 630] : na ? [100, 160, 250] : [16, 25, 32, 40, 50, 63, 80, 100, 125, 160, 200, 250]).find(x => x >= I) || 630 }); };
   if (lv) for (const c of BASE) if (c.kind === 'cm') for (const I of c.opts.In) if (codigo(c, { In: I }).toLowerCase() === lv[0]) return r(c.id, { In: I });
   if (/caja moldeada|molded case|moulded case|\bmccb\b|\bnsx\s?\d/.test(t) && !/accesorio|cubre|manilla|mando|bobina/.test(t)) { const x = num(t, /nsx\s?(\d+)/); return cm(/seccionador|switch.disconnector|nsx\s?\d+\s?na\b/.test(t), In || x || 100, P); }
-  const a9 = t.match(/a9f79([1-4])(\d\d)/); if (a9) return r('mcb' + a9[1], { In: +a9[2], curva: 'C' });
+  const a9 = t.match(/a9f7[479]([1-4])(\d\d)/); if (a9) return r('mcb' + a9[1], { In: +a9[2], curva: 'C' });
+  const ez = t.match(/ez9f56([23])(\d\d)/); if (ez) return r('ez9_' + ez[1], { In: +ez[2], curva: 'C' });
   if (/cable|conductor|manguera|conector|cordset|prensa|gland|patch|robot(?!.*tm)|tornill|perno|soporte|bracket/.test(t)) return no;
   if (/diferencial|rccb|residual/.test(t)) return r(P === 2 ? 'rcd2' : 'rcd4', { In: In || 40, sens: /300\s*ma/.test(t) ? /selectiv|tipo s\b|300\s*ma[- ]?s\b/.test(t) ? '300 mA S' : '300 mA' : '30 mA' });
   if (/guardamotor|motor circuit/.test(t)) return r('gmot', { In: In || 4 });
@@ -74,7 +93,7 @@ export function clasificar(txt) {
   if (/seccionador|interruptor general|switch disconnector/.test(t)) return In > 80 ? cm(true, In, P) : r(P === 3 ? 'sec3' : 'sec4', { In: In || 40 });
   if (/portafusible|fuse (holder|terminal)|porta fusible/.test(t)) return r(/borne|terminal|5x20/.test(t) ? 'fusb' : 'pfus1', In ? { In } : null);
   if (/automatico|disyuntor|termomag|circuit breaker|\bmcb\b/.test(t)) return In > 63 ? cm(false, In, P) : r('mcb' + (P || 1), { In: In || 10, curva: (cv || 'c').toUpperCase() });
-  if (/repartidor/.test(t)) return r('rep4');
+  if (/repartidor/.test(t)) return r(In === 100 ? 'rep100' : 'rep4');
   if (/sobretension|surge|\bdps\b/.test(t)) return r('spd4');
   if (/(enchufe|toma ?corriente).*phoenix|phoenix.*(enchufe|toma ?corriente)/.test(t)) return r('enchph');
   if (/enchufe.*(din|riel)|magic|toma.*riel/.test(t)) return r('ench');

@@ -1,7 +1,9 @@
 // Catálogo base. Medidas en mm (ancho w, alto h, fondo d desde el riel o la placa).
 // conf:true = medida contrastada con ficha de fabricante; el resto es aproximada y editable.
+import { equipos } from './equipos.js';
+import { familias } from './familias.js';
 
-export const CATS = ['Protección', 'Bornes y distribución', 'Fuentes', 'Relés y contactores', 'Control y red', 'Variadores', 'Servicios y puerta', 'Equipos en terreno', 'Estructura', 'Mis componentes'];
+export const CATS = ['Protección', 'Caja moldeada', 'Bornes y distribución', 'Fuentes', 'Relés y contactores', 'PLC y módulos E/S', 'Switches y red', 'Control y red', 'Variadores', 'Servicios y puerta', 'Equipos en terreno', 'Estructura', 'Mis componentes'];
 
 const IN = [1, 2, 3, 4, 6, 10, 13, 16, 20, 25, 32, 40, 50, 63];
 const odd = (n, k = 1) => Array.from({ length: n }, (_, i) => String(k + 2 * i));
@@ -90,7 +92,7 @@ box({ id: 'sw16', kind: 'switch', prefix: 'SW', name: 'Switch Ethernet 16 puerto
 const vdf = o => add({ cat: 'Variadores', kind: 'vdf', sym: 'caja', mount: 'plate', prefix: 'VDF', top: ['L1', 'L2', 'L3', 'PE'], bot: ['U', 'V', 'W', 'PE ', 'STO', '24V', 'COM', 'DI1', 'DI2'], bridge: [['PE', 'PE ']], sup: { L1: 'L', L2: 'L', L3: 'L' }, pe: ['PE'], load: ['U', 'V', 'W'], ...o });
 vdf({ id: 'vdf1', name: 'Variador 0,75 kW 380 V', desc: 'Variador compacto 0,75 kW', brand: 'Schneider ATV320', code: 'ATV320U07N4C', kw: '0,75 kW', w: 105, h: 143, d: 138, conf: true });
 vdf({ id: 'vdf2', name: 'Variador 2,2 kW 380 V', desc: 'Variador compacto 2,2 kW', brand: 'Schneider ATV320', code: 'ATV320U22N4C', kw: '2,2 kW', w: 140, h: 184, d: 158, conf: true });
-vdf({ id: 'pf525', name: 'PowerFlex 525 marco A', desc: 'Variador 25B, montaje en riel o placa', brand: 'Allen-Bradley', code: '25B-D1P4N114', w: 72, h: 152, d: 172 });
+vdf({ id: 'pf525', pf: true, name: 'PowerFlex 525 marco A', desc: 'Variador 25B, montaje en riel o placa', brand: 'Allen-Bradley', code: '25B-D1P4N114', w: 72, h: 152, d: 172 });
 
 /* ---------- Servicios y puerta ---------- */
 add({ id: 'ench', cat: 'Servicios y puerta', kind: 'enchufe', sym: 'enchufe', prefix: 'TC', name: 'Enchufe riel DIN 2P+T 10/16 A', desc: 'Toma 2P+T Magic con adaptador riel DIN', brand: 'BTicino', code: '5180 + E80AM', w: 45, h: 85, d: 60, top: ['L', 'N', 'PE'], bot: [], sup: { L: 'L', N: 'NL' }, pe: ['PE'] });
@@ -115,6 +117,8 @@ cam({ id: 'torre', sym: 'caja', prefix: 'TS', name: 'Torreta 3 colores + bocina'
 add({ id: 'riel', cat: 'Estructura', kind: 'riel', estr: 'rail', name: 'Riel DIN 35x7,5', desc: 'Riel simétrico ranurado', w: 300, h: 35, d: 7.5 });
 for (const [w, h] of [[25, 60], [40, 60], [40, 80], [60, 80], [80, 80]]) add({ id: `can${w}x${h}`, cat: 'Estructura', kind: 'canaleta', estr: 'duct', name: `Canaleta ranurada ${w}x${h}`, desc: `Canaleta PVC gris ${w} mm de ancho, ${h} mm de alto`, w: 300, h: w, d: h, cw: w, ch: h });
 
+equipos(add, { odd, pares, seq }); familias(add, { odd, pares, seq });
+for (const c of L) if (c.kind === 'cm') c.cat = 'Caja moldeada'; else if (c.cat === 'Control y red') { if (c.red || c.kind === 'switch' || ['SW', 'RT'].includes(c.prefix)) c.cat = 'Switches y red'; else if (c.plc || ['PLC', 'BK', 'SPLC'].includes(c.prefix)) c.cat = 'PLC y módulos E/S'; }
 export const BASE = L;
 
 /* Tableros comerciales más comunes: ancho x alto x fondo del gabinete */
@@ -138,6 +142,9 @@ export const POTNOM = { L1: 'Fase R', L2: 'Fase S', L3: 'Fase T', N: 'Neutro', P
 export const corriente = (c, o) => c?.prot ? +(+o?.In * (+o?.ir || 1)).toFixed(1) : +o?.In; // la que deja pasar: en un caja moldeada regulable es Ir
 export const enPuerta = (c, o) => c?.kind === 'cm' && !c.g && o?.mando === 'en puerta'; // equipo en la placa con la manilla en la puerta
 export function codigo(c, o = {}) {
+  if (c.serie === 'Easy9') return c.kind === 'mcb' ? `EZ9F56${c.poles}${String(o.In).padStart(2, '0')}` : 'EZ9R36225';
+  if (c.kA) return c.cods?.[o.In] || ''; // familias de caja moldeada: un código por corriente
+  if (c.kind === 'secp' && c.serie) return { Lovato: { 40: 'GA040C + GAX42040C', 63: 'GA063C + GAX42063C' }, Eaton: { 32: 'P1-32/EA/SVB/N', 63: 'P3-63/EA/SVB/N' }, Siemens: { 63: '3LD2504-0TK53' } }[c.serie][o.In] || '';
   if (c.kind === 'mcb' && c.brand === 'Schneider iC60N' && o.curva === 'C') return `A9F79${c.poles}${String(o.In).padStart(2, '0')}`;
   if (enPuerta(c, o)) return `${codigo(c, { In: o.In })} + LV429340T`; // manilla rotativa prolongada roja y amarilla, eje de 185 a 600 mm
   if (c.kind === 'cm') { // NSX...F: TM-D hasta 250 A y Micrologic 2.3 en 400 y 630 A; en 4P con neutro protegido (4d)

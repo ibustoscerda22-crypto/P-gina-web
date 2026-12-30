@@ -45,7 +45,16 @@ console.log('materiales', M.length, 'cables', L.length, 'lleno', [...R.lleno.val
 }
 // caja moldeada: códigos, lectura de BOM, bornes sin repetir, despeje de la placa y cable grande
 {
-  for (const x of cat.values()) if (x.kind === 'cm') { assert.equal(new Set(localTerms(x).map(t => t.x + '|' + t.y)).size, x.poles * 2); for (const I of x.opts.In) { const k = codigo(x, { In: I }), r = clasificar('Interruptor ' + k); assert(/^LV4\d{5}$/.test(k), x.id + I); assert.deepEqual([r.ref, r.o.In], [x.id, I]); } }
+  for (const x of cat.values()) { // familias: cada código vuelve a su equipo y a su corriente
+    assert(!x.m3d || /^[a-z0-9]+$/.test(x.m3d), x.id); const T = [...(x.top || []), ...(x.bot || [])]; assert.equal(new Set(T).size, T.length, x.id);
+    for (const k of [...(x.links || []).flat(), ...(x.bridge || []).flat(), ...Object.keys(x.sup || {}), ...Object.keys(x.emit || {}), ...(x.pe || [])]) assert(T.includes(k), x.id + ' ' + k);
+    if (x.auto && x.code) assert.equal(clasificar('Suministro ' + x.code + ' ' + x.name).ref, x.id);
+    for (const [I, k] of Object.entries(x.cods || {})) { const r = clasificar('Interruptor ' + k); assert.deepEqual([r.ref, r.o.In], [x.id, +I]); assert.equal(codigo(x, { In: +I }), k); }
+    if (x.kA) assert.equal(new Set(localTerms(x).map(t => t.x + '|' + t.y)).size, x.poles * 2, x.id);
+  }
+  for (const [k, id, In] of [['LV510332', 'cvs100f_3', 32], ['LV510322', 'cvs100b_4', 32], ['LV516303', 'cvs160b_3', 160], ['LV540306', 'cvs400f_3', 400], ['LV426104', 'nsxme_3', 50], ['1SDA066807R1', 'xt1b_3', 100], ['1SDA068057R1', 'xt3n_3', 160]]) { const r = clasificar('Automatico caja moldeada ' + k); assert.deepEqual([r.ref, r.o.In], [id, In], k); }
+  for (const [k, id] of [['Switch 1783-CMS10DP', 'k1783cms10dp'], ['NDR-120-24 fuente', 'kndr12024'], ['Modulo AXL F DI16/1 2688310', 'k2688310'], ['6ES7 215-1AG40-0XB0 CPU 1215C', 'k6es72151ag400xb0'], ['WAGO 750-1405', 'k7501405'], ['2702327 FL SWITCH 2208', 'k2702327']]) assert.equal(clasificar(k).ref, id, k);
+  for (const x of cat.values()) if (x.kind === 'cm' && !x.kA) { assert.equal(new Set(localTerms(x).map(t => t.x + '|' + t.y)).size, x.poles * 2); for (const I of x.opts.In) { const k = codigo(x, { In: I }), r = clasificar('Interruptor ' + k); assert(/^LV4\d{5}$/.test(k), x.id + I); assert.deepEqual([r.ref, r.o.In], [x.id, I]); } }
   assert.equal(codigo(cat.get('nsxna630_3'), { In: 630 }), 'LV432956'); assert.equal(codigo(cat.get('nsx250_4'), { In: 160 }), 'LV430650');
   c('Automático caja moldeada 3P 250A', 'nsx250_3', 250); c('Compact NSX400F 4P 400A', 'nsx630_4', 400); c('Interruptor seccionador NSX 160 NA 3P', 'nsxna250_3', 160); c('Seccionador 4x40A', 'sec4', 40); c('Seccionador 3P 400A', 'nsxna630_3', 400);
   { const P = ejemplo(cat), s = P.items.find(i => i.tag === 'TM-00'); s.o.In = 100; const f = () => revisar(P, cat, analizar(P, cat), rutear(P, cat)).filter(v => /el equipo es de 100 A/.test(v.msg)).length; assert(f() > 0); for (const w of P.wires) w.mm = 50; assert.equal(f(), 0); }
@@ -93,13 +102,14 @@ console.log('OK');
 {
   const { aCompact, leerSimbolos } = await import('../js/compact.js'), { plano } = await import('../js/plano.js');
   const T = (n, up, dn = up) => [...Array(n)].flatMap((_, i) => [[i * 20, -30, 'n'], [i * 20, 20, 's']]), geo = { mcb1: T(1), mcb2: T(2), mcb3: T(3), mcb4: T(4), rcd2: T(2), rcd4: T(4), rep4: T(4), toma: [[-20, -23, 'n'], [0, -23, 'n'], [20, -23, 'n']], fuente: [[-20, -45, 'n'], [0, -45, 'n'], [20, -45, 'n'], [-10, 5, 's'], [0, 5, 's'], [10, 5, 's'], [20, 5, 's']], motor3: [[-20, -22, 'n'], [0, -23, 'n'], [20, -22, 'n'], [31, 20, 'e']], planta_i: [-40, -20, 0, 20, 40].map(y => [10, y, 'e']), planta_d: [-30, -10, 10, 30, 50].map(y => [-15, y, 'w']), sensor: [[34, 0, 'e'], [0, -30, 'n'], [0, 30, 's']], va: [[-13, 0, 'w']], viene: [[13, 0, 'e']], tierra: [[0, -11, 'n']], final: [[0, -10, 'n']], peligro: [] };
+  geo.borne3 = [[0, -10, 'n'], [0, 10, 's'], [10, 0, 'e']];
   for (const k of ['fusible', 'borne', 'pulsador', 'seta', 'lampara', 'valvula', 'led', 'bocina']) geo[k] = T(1);
   const xml = `<compact>${Object.entries(geo).map(([k, t]) => `<simbolo id="${k}"><definition><description>${t.map(([x, y, o]) => `<terminal x="${x}" y="${y}" orientation="${o}"/>`).join('')}</description></definition></simbolo>`).join('')}</compact>`, S = leerSimbolos(xml); assert.equal(leerSimbolos('<html>'), null);
   const prueba = P => {
     const A = analizar(P, cat), q = aCompact(P, cat, A, plano(P, cat, A, rutear(P, cat), '01-01-2026', null), { simbolos: S, fecha: '01-01-2026' }); assert.deepEqual([q.sin, q.equipos], [[], []]); assert(!/NaN|undefined/.test(q.xml));
     const ids = [...q.xml.matchAll(/<terminal id="(\d+)"/g)].map(m => m[1]), set = new Set(ids); assert.equal(set.size, ids.length); for (const m of q.xml.matchAll(/<conductor terminal1="(\d+)" terminal2="(\d+)"/g)) assert(set.has(m[1]) && set.has(m[2]));
     const en = new Map([...q.xml.matchAll(/<element type="[^"]*(?:va|viene)\.elmt" uuid="([^"]+)"[\s\S]*?<\/element>/g)].map(m => [m[1], /link_uuid uuid="([^"]+)"/.exec(m[0])?.[1]])); assert(en.size > 40); for (const [a, b] of en) if (b) assert.equal(en.get(b), a); // sin pareja: punto disponible
-    assert.equal([...en.values()].filter(b => !b).length, (q.xml.match(/text="DISPONIBLE"/g) || []).length - (q.xml.match(/rotation="270"[^>]*text="DISPONIBLE"/g) || []).length);
+    assert.equal([...en.values()].filter(b => !b).length, (q.xml.match(/text="(?:0 VDC\/ |24 VDC\/ )?DISPONIBLE"/g) || []).length - (q.xml.match(/rotation="270"[^>]*text="DISPONIBLE"/g) || []).length);
     return q;
   };
   for (const t of localTerms(cat.get('ptfix'))) assert.equal(t.s, t.id === 'a' ? 1 : -1); // PTFIX: alimentación por arriba, lo demás por abajo
