@@ -224,7 +224,7 @@ export function aCompact(P, cat, A, hojas, { rotulo = '', simbolos: S, fecha = '
   }
   /* portafusibles que no cuelgan de un distribuidor: fila propia, unida por su puente enchufable */
   { const fu = resto().filter(u => u.c?.kind === 'fusb'), gs = []; for (const u of fu) { const g = gs.find(g => g.includes(u)); if (g) continue; const l = tiraPuente(P, cat, u.it, '1'), l2 = tiraPuente(P, cat, u.it, '2'), q = (l.length >= l2.length ? l : l2).map(i => fu.find(v => v.it === i)).filter(v => v && !gs.some(g => g.includes(v))); gs.push(q); }
-    const su = gs.filter(g => g.length === 1).flat(); if (su.length > 1) gs.splice(0, gs.length, ...gs.filter(g => g.length > 1), su); // los que no llevan puente van juntos
+    const su = gs.filter(g => g.length === 1).flat().sort((a, b) => a.it.rail === b.it.rail ? a.it.x - b.it.x : 0); if (su.length > 1) gs.splice(0, gs.length, ...gs.filter(g => g.length > 1), su); // los que no llevan puente van juntos
     for (const g of gs) for (let i0 = 0; i0 < g.length; i0 += 32) { const l = g.slice(i0, i0 + 32), an = l.length * 30 + 70;
       if (!fd || cur + an > LIM) { fd = Object.assign(folio('ALIMENTACIÓN 24 VDC'), { arriba: 235, abajo: 580, pie: 780, mudo: 1 }); cur = 100; } const f = fd, X = cur + 20, y = 350, xe = X + (l.length - 1) * 30, hay = t => l.some(v => tiraPuente(P, cat, v.it, t).length > 1);
       titulo(f, l.map(v => nomPot(v.cols[0].u)).find(t => t === '24VDC') || 'FUSIBLES', (X + xe) / 2, 78); const zs = l.map((v, i) => { puesto.add(v); const z = pon(f, 'fusible', X + i * 30, y, { it: v.it, tag: v.tag, txt: din(v.tag, -20, 16, 7, { r: 270, m: 1, info: 1 }) + din(rating(v.c, v.it.o), -20, 46, 6, { r: 270, m: 1 }) }); fija(v.cols[0].u, z.n[0]); fija(v.cols[0].d, z.s[0]); return z; });
