@@ -1,8 +1,16 @@
 // Listas de materiales, cables y punteras; lectura de BOM externos. Sin DOM.
+import { H07VK, OLFLEX } from './otros.js';
 import { BASE, FER, TERMINALES, POTNOM, codigo, rating } from './catalogo.js';
 import { unK, nomItem, puentes, tiraPuente } from './electrico.js';
 
 const mmTxt = m => String(m).replace('.', ',');
+// marcas de conductor que se pueden elegir en el proyecto; solo lleva código la que lo tiene verificado
+export const MARCAS_CABLE = {
+  '': { nombre: 'Sin marca', desc: 'Conductor flexible', marca: '' },
+  lapp: { nombre: 'Lapp H07V-K y ÖLFLEX (terreno)', desc: 'Conductor flexible H07V-K', marca: 'Lapp', cod: (mm, color) => H07VK[color]?.[mm], multi: true },
+  covisa: { nombre: 'Covisa Covifree H07Z1-K (libre de halógenos)', desc: 'Conductor flexible libre de halógenos H07Z1-K', marca: 'Covisa' },
+  nexans: { nombre: 'Nexans H07Z1-K (libre de halógenos)', desc: 'Conductor flexible libre de halógenos H07Z1-K', marca: 'Nexans' }
+};
 export function materiales(P, cat, A, R) {
   const g = new Map(), put = (k, o, q) => { const x = g.get(k) || { ...o, cant: 0, tags: [] }; x.cant += q; if (o.tag) x.tags.push(o.tag); g.set(k, x); };
   const e = P.enc; put('gab', { sec: 'Gabinete', desc: `Gabinete metálico ${e.w}x${e.h}x${e.d} mm con placa de montaje`, marca: e.marca || '', cod: e.cod || '', un: 'un' }, 1);
@@ -12,7 +20,11 @@ export function materiales(P, cat, A, R) {
   for (const it of P.items) if (it.pte) { const c = cat.get(it.ref); put('pte' + (c.puente || ''), { sec: 'Bornes y distribución', desc: 'Puente enchufable 2 polos', marca: c.brand, cod: c.puente || '', un: 'un' }, 1); }
   { const ya = new Set(), mm = new Map(); for (const { a, t } of puentes(P, cat)) { if (ya.has(a.id + t)) continue; const l = tiraPuente(P, cat, a, t), c = cat.get(a.ref); l.forEach(i => ya.add(i.id + t)); let n = l.length; if (c.puenteM) { mm.set(c, (mm.get(c) || 0) + n * c.w); continue; } while (n > 1) { const k = Math.min(10, n), cod = c.puenteN ? `${c.puenteN}${String(k).padStart(2, '0')}` : ''; put(`pt${c.id}${k}`, { sec: 'Bornes y distribución', desc: `Puente enchufable ${k} polos para ${c.name.toLowerCase()}`, marca: c.brand.split(' PLC')[0], cod, un: 'un' }, 1); n -= k - 1; } }
     for (const [c, l] of mm) put('ptm' + c.id, { sec: 'Bornes y distribución', desc: `Puente enchufable continuo FBST 500-PLC gris, 500 mm, se corta a medida (${Math.ceil(l)} mm en uso)`, marca: c.brand.split(' PLC')[0], cod: c.puenteM, un: 'un' }, Math.ceil(l / 500)); }
-  for (const w of P.wires) put(`w${w.mm}${w.color}`, { sec: 'Conductores', desc: `Conductor flexible ${mmTxt(w.mm)} mm² ${w.color}`, marca: '', cod: '', un: 'm' }, (R.rutas.get(w.id)?.largo || 0) / 1000);
+  { const M = MARCAS_CABLE[P.cables] || MARCAS_CABLE[''], multi = new Map(), campo = M.multi ? new Map(listaCables(P, cat, A, R).filter(x => x.cable).map(x => [x.id, x.cable])) : new Map();
+    for (const w of P.wires) { const l = (R.rutas.get(w.id)?.largo || 0) / 1000, k = campo.get(w.id);
+      if (k) { const x = multi.get(k) || { n: 0, mm: 0, l: 0 }; x.n++; x.mm = Math.max(x.mm, w.mm); x.l = Math.max(x.l, l); multi.set(k, x); continue; }
+      put(`w${w.mm}${w.color}`, { sec: 'Conductores', desc: `${M.desc} ${mmTxt(w.mm)} mm² ${w.color}`, marca: M.marca, cod: M.cod?.(w.mm, w.color) || '', un: 'm' }, l); }
+    for (const [k, x] of multi) { const t = OLFLEX[x.mm] || {}, n = Object.keys(t).map(Number).filter(v => v >= Math.max(3, x.n)).sort((a, b) => a - b)[0]; put(`m${x.mm}-${n || x.n}`, { sec: 'Conductores', desc: `Cable multiconductor ÖLFLEX CLASSIC 110 ${n || x.n}G${mmTxt(x.mm)} mm²`, marca: 'Lapp', cod: t[n] || '', un: 'm', tag: k }, x.l); } }
   for (const f of punteras(P)) put('f' + f.tipo + f.mm, { sec: 'Terminales', desc: f.desc, marca: '', cod: '', un: 'un' }, f.cant);
   const orden = ['Gabinete', 'Estructura']; return [...g.values()].map(x => ({ ...x, cant: x.un === 'm' ? Math.ceil(x.cant * 10) / 10 : x.cant })).sort((a, b) => (orden.indexOf(b.sec) - orden.indexOf(a.sec)) || (a.sec > b.sec ? 1 : a.sec < b.sec ? -1 : a.desc > b.desc ? 1 : -1));
 }
@@ -69,7 +81,7 @@ const NUEVOS = [[/ez9r3?6?225/, 'ez9r2'], [/140mt?-d/, 'gm140'], [/gw\s?96\s?206
 // familias.js: se reconocen por su código exacto (sin guiones ni espacios)
 const pega = s => s.toLowerCase().replace(/[\s.\-\/]/g, ''), COD = new Map();
 export const opcionesDe = (c, k) => Object.fromEntries((c.por || ['In']).map((n, i) => { const v = k.split('|')[i]; return [n, n === 'In' ? +v : v]; })); // 'In|curva|...' → opciones
-for (const c of BASE) if (c.auto || c.por) { if (c.code) COD.set(pega(c.code), { ref: c.id, o: null }); for (const [I, k] of Object.entries(c.cods || {})) COD.set(pega(k), { ref: c.id, o: opcionesDe(c, I) }); }
+for (const c of BASE) if (c.auto || c.por || c.cat === 'Prensas y tierra') { if (c.code) COD.set(pega(c.code), { ref: c.id, o: null }); for (const [I, k] of Object.entries(c.cods || {})) COD.set(pega(k), { ref: c.id, o: opcionesDe(c, I) }); }
 for (const [p, I] of [[2, 25], [4, 25], [4, 40], [4, 63]]) COD.set(`a9r51${p}${I}`, { ref: 'rcd' + p, o: { In: I, sens: '30 mA', tipo: 'A' } }); // otra referencia del mismo iID
 function porCodigo(txt) {
   const p = String(txt).toLowerCase().split(/[\s,;()|]+/).filter(Boolean); let m = null;

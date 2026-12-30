@@ -8,6 +8,7 @@ export const RAILH = 7.5, FIELDY = -170;
 export function itemPos(P, it, c) {
   if (c.mount === 'din') { const r = P.rails.find(r => r.id === it.rail); return { x: it.x, y: r ? r.y : it.y || 0, z: RAILH }; }
   if (c.mount === 'field') return { x: it.x, y: FIELDY, z: 0 };
+  if (c.mount === 'piso') return { x: it.x, y: -30, z: Math.round(P.enc.d / 2) - 16 }; // atraviesa el fondo del gabinete
   return { x: it.x, y: it.y, z: c.mount === 'door' ? P.enc.d - 2 : 0 }; // la puerta queda delante de la placa
 }
 const memoT = new Map();

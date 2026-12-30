@@ -134,6 +134,16 @@ const B = {
     if (c.perilla) p.cil(9, 6, 0, -4, d, '#2c3036', 'z', {}, 28);
     for (const [x, y] of puertos(c)) this.rj(p, x, y, d);
   },
+  prensa(p, c) { // lo de abajo queda fuera del gabinete, la rosca y la contratuerca dentro
+    const M = c.rosca, L = c.h - c.lr, N = '#1c1e22', r = c.sw / 2 * 1.13, seis = (rr, l, y, col) => p.cil(rr, l, 0, y, 0, col, 'y', {}, 6);
+    seis(r, L * .3, -L * .15, N); p.cil(c.sw * .46, L * .42, 0, -L * .51, 0, N, 'y', {}, 28); seis(r * .9, L * .2, -L * .82, N); p.cil(c.sw * .3, L * .08, 0, -L * .96, 0, '#34373c', 'y', {}, 24);
+    p.cil(M / 2, c.lr, 0, c.lr / 2, 0, '#26292e', 'y', {}, 28); seis(r, 5, 5.5, N);
+  },
+  pinza(p, c) { const { w, h, d } = c, A = '#b8bfc6'; p.caja(w, 9, 6, 0, -h / 2 + 4.5, 0, A, .6, METAL); for (const s of [-1, 1]) p.caja(1.2, h - 6, d * .6, s * (w / 2 - .6), 3, 2, A, .3, METAL); p.caja(w - 1, 3, d * .6, 0, h / 2 - 1.5, 2, A, .5, METAL); p.cil(Math.min(w * .32, 9), w - 2.6, 0, -h * .08, d * .42, '#8f969d', 'x', METAL, 18); p.caja(w * .6, 7, 5, 0, h / 2 - 7, d * .55, '#f07d1a', .8); },
+  pletina(p, c) { p.caja(c.w, c.h, 3, 0, 0, c.d - 14, '#d0d4d8', .3, METAL); for (const s of [-1, 1]) p.caja(12, 16, c.d - 14, s * (c.w / 2 - 14), 0, 0, '#5aa637', 1); },
+  soporte(p, c) { p.caja(c.w - .4, c.h * .8, c.d * .5, 0, 0, 0, '#6b737c', 1); p.caja(c.w - .4, 16, c.d * .45, 0, 0, c.d * .5, '#6b737c', .8); },
+  trenza(p, c) { for (let i = -2; i <= 2; i++) p.caja(c.w - 24, 1.6, 2.4, 0, i * 2.6, 2 + (i & 1), '#c6c9ba', .4, METAL); for (const s of [-1, 1]) { p.caja(18, c.h, 3, s * (c.w / 2 - 9), 0, 1, '#b4b9bf', 1.5, METAL); p.cil(4.5, 2, s * (c.w / 2 - 7), 0, 4, '#777e86', 'z', METAL, 6); } },
+  perno(p, c) { p.cil(9, 1.6, 0, 0, 0, '#b4b9bf', 'z', METAL, 24); p.cil(6.8, 6, 0, 0, 1.6, '#c7a24a', 'z', METAL, 6); p.cil(8, 1, 0, 0, 7.6, '#b4b9bf', 'z', METAL, 24); p.cil(4, c.d - 8.6, 0, 0, 8.6, '#c7a24a', 'z', METAL, 20); },
   libre(p, c) { p.caja(c.w - .4, c.h, c.d, 0, 0, 0, '#c4cad2', 1.5); p.caja(c.w - 5, c.h * .5, 1, 0, 0, c.d - .3, '#eef0f3', .6); for (const t of localTerms(c)) p.cil(Math.min(2.2, c.w / 8), .8, t.x, t.y, c.d - .4, '#6d747d', 'z', METAL, 10); }
 };
 const CUAL = { mcb: 'modular', rcd: 'modular', sec: 'ins', gmot: 'modular', pfus: 'modular', fusb: 'borne', enchufe: 'ench', pulsador: 'piloto', rele: 'rele' };
@@ -193,6 +203,7 @@ export function modelo(c, it, mallas) {
   const t = it ? nomItem(it) : ''; if (t && c.kind !== 'tope') {
     const campo = c.mount === 'field', door = c.mount === 'door';
     if (campo || door) { const l = etiqueta([t], campo ? Math.max(c.w, 50) : 30, campo ? 15 : 10); l.position.set(0, -c.h / 2 - (campo ? 14 : c.kind === 'seta' ? 14 : 8), campo ? c.d + 6 : 1.2); G.add(l); }
+    else if (['prensa', 'perno', 'pinza', 'soporte', 'trenza'].includes(c.kind)) { } // piezas sin etiqueta
     else if (it.pos || c.kind === 'fusb') { const l = etiqueta([it.pos ? String(it.pos) : t], it.pos ? 4.6 : 15, Math.min(5.6, c.w - 1)); if (!it.pos) l.rotation.z = Math.PI / 2; l.position.set(0, 0, c.d + (c.kind === 'fusb' ? .4 : .9)); G.add(l); }
     else if (c.kind === 'ptfix') { const e = Math.min(1, c.w / 28.6), l = etiqueta([t], 14 * e, 5 * e); l.position.set(6.4 * e, 23.6, c.d + .5); G.add(l); }
     else if (c.w < 14) { const l = etiqueta([t], c.kind === 'rele' ? 15 : 17, Math.min(5, c.w - 1)); l.rotation.z = Math.PI / 2; const y = c.kind === 'rele' ? -c.h * .25 : -29; if (!ZE.has(key)) ZE.set(key, zFrente(base, 2, 8, 0, y)); l.position.set(0, y, ZE.get(key) + 2.4); G.add(l); }

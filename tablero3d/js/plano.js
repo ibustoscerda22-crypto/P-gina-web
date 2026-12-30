@@ -209,12 +209,20 @@ export function aPDF(hojas, jsPDF) {
     if (p.t === 'l') d.line(p.x1, p.y1, p.x2, p.y2); else if (p.t === 'r') d.rect(p.x, p.y, p.w, p.h, st); else if (p.t === 'c') d.circle(p.x, p.y, p.r, st); else if (p.t === 'e') d.ellipse(p.x, p.y, p.rx, p.ry, 'S'); else if (p.t === 'p') d.triangle(...p.pts.flat(), 'F');
   } }); return d;
 }
+// todos los folios en un solo dibujo, uno al lado del otro
+export const juntas = hojas => ({ p: hojas.flatMap((h, i) => { const d = i * (W + 20); return h.p.map(p => p.t === 'l' ? { ...p, x1: p.x1 + d, x2: p.x2 + d } : p.t === 'p' ? { ...p, pts: p.pts.map(q => [q[0] + d, q[1]]) } : { ...p, x: p.x + d }); }) });
+// las líneas de trazos van como tramos sueltos, para que se vean igual en cualquier CAD
+function tramos(p) {
+  if (!p.d) return [p]; const L = Math.hypot(p.x2 - p.x1, p.y2 - p.y1), d = Array.isArray(p.d) ? p.d : String(p.d).split(/[ ,]+/).map(Number), o = []; if (!(d[0] > 0) || !(d[1] > 0) || !L) return [p];
+  for (let a = 0; a < L; a += d[0] + d[1]) { const u = a / L, v = Math.min(L, a + d[0]) / L; o.push({ ...p, x1: p.x1 + (p.x2 - p.x1) * u, y1: p.y1 + (p.y2 - p.y1) * u, x2: p.x1 + (p.x2 - p.x1) * v, y2: p.y1 + (p.y2 - p.y1) * v }); }
+  return o;
+}
 export function aDXF(h) { // DXF R12, texto ANSI con escapes \U+XXXX
   const o = ['0', 'SECTION', '2', 'HEADER', '9', '$ACADVER', '1', 'AC1009', '9', '$INSUNITS', '70', '4', '0', 'ENDSEC', '0', 'SECTION', '2', 'ENTITIES'], q = (...a) => o.push(...a.map(String)), y = v => n2(H - v);
   const aci = c => ({ '#c81e25': 1, '#1746c7': 5, '#58aee6': 4, '#3aa33a': 3, '#7a4a24': 34, '#ee7a16': 30, '#f0c419': 2 }[c] || 7), u = s => s.replace(/[^\x20-\x7e]/g, c => '\\U+' + c.charCodeAt(0).toString(16).toUpperCase().padStart(4, '0'));
-  const lin = (a, b, c, d, k) => q(0, 'LINE', 8, k === 7 ? 'DIBUJO' : 'CONDUCTORES', 62, k, 10, n2(a), 20, y(b), 11, n2(c), 21, y(d));
+  const lin = (a, b, c, d, k, capa) => q(0, 'LINE', 8, capa || (k === 7 ? 'DIBUJO' : 'CONDUCTORES'), 62, k, 10, n2(a), 20, y(b), 11, n2(c), 21, y(d));
   for (const p of h.p) {
-    if (p.t === 'l') lin(p.x1, p.y1, p.x2, p.y2, aci(p.c)); else if (p.t === 'r') { const a = [[p.x, p.y], [p.x + p.w, p.y], [p.x + p.w, p.y + p.h], [p.x, p.y + p.h]]; a.forEach((v, i) => lin(...v, ...a[(i + 1) % 4], 7)); }
+    if (p.t === 'l') for (const s of tramos(p)) lin(s.x1, s.y1, s.x2, s.y2, aci(p.c), p.capa); else if (p.t === 'r') { const a = [[p.x, p.y], [p.x + p.w, p.y], [p.x + p.w, p.y + p.h], [p.x, p.y + p.h]]; a.forEach((v, i) => lin(...v, ...a[(i + 1) % 4], 7)); }
     else if (p.t === 'c') q(0, 'CIRCLE', 8, 'DIBUJO', 10, n2(p.x), 20, y(p.y), 40, p.r); else if (p.t === 'p') p.pts.forEach((v, i) => lin(...v, ...p.pts[(i + 1) % p.pts.length], aci(p.f)));
     else if (p.t === 'e') for (let i = 0; i < 24; i++) { const f = a => [p.x + p.rx * Math.cos(a * Math.PI / 12), p.y + p.ry * Math.sin(a * Math.PI / 12)]; lin(...f(i), ...f(i + 1), 7); }
     else if (p.t === 't') { const j = p.a === 'm' ? 1 : p.a === 'f' ? 2 : 0; q(0, 'TEXT', 8, 'TEXTO', 10, n2(p.x), 20, y(p.y), 40, n2(p.h * .9), 1, u(p.s), 50, -p.rot); if (j) q(72, j, 11, n2(p.x), 21, y(p.y)); }

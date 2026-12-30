@@ -31,7 +31,7 @@ export class Vista {
     this.limpiar(); this.P = P; this.cat = cat; this.enc = P.enc; this.items = new Map(); this.terms = []; const G = this.raiz, { w, h, d } = P.enc, sel = o.sel || {};
     G.add(gabinete(P.enc)); for (const r of P.rails) G.add(riel(r)); for (const c of P.ducts) G.add(canaleta(c, o.tapas));
     if (o.puerta !== 'retirada') { const p = puerta(P.enc, o.puerta); p.position.z = d - 9; G.add(p); }
-    const oculto = c => c.mount === 'door' && o.puerta === 'retirada' || c.mount !== 'door' && c.mount !== 'field' && o.puerta === 'cerrada'; this.hayCampo = false;
+    const oculto = c => c.mount === 'door' && o.puerta === 'retirada' || !['door', 'field', 'piso'].includes(c.mount) && o.puerta === 'cerrada'; this.hayCampo = false;
     for (const it of P.items) { const c = cat.get(it.ref); if (!c) continue; if (c.mount === 'field') this.hayCampo = true; if (enPuerta(c, it.o) && o.puerta !== 'retirada') { const g = manilla(c, it, o.puerta === 'cerrada' ? 0 : d - c.d - 10), p = itemPos(P, it, c); g.position.set(p.x, p.y, d - 2); G.add(g); } if (oculto(c)) continue; const g = modelo(c, it, o.mallas), p = itemPos(P, it, c); g.position.set(p.x, p.y, p.z); G.add(g); this.items.set(it.id, g); for (const t of [...c.top, ...c.bot]) { const q = termPos(P, it, c, t); if (q) this.terms.push({ k: K(it.id, t), v: new V3(q.x, q.y, q.z + 2) }); } }
     for (const { a, b, t } of puentes(P, cat)) { // barra del puente, apoyada en el frente de los dos equipos
       const c = cat.get(a.ref), ga = this.items.get(a.id), gb = this.items.get(b.id); if (!ga || !gb) continue; const p = termPos(P, a, c, t), q = termPos(P, b, c, t), n = c.pte.indexOf(t), y = p.y - p.s * (c.dosfilas ? 9 + (n >> 1) * 9 : 9), R = this.ray; ga.updateMatrixWorld(true);

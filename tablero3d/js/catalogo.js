@@ -4,8 +4,9 @@ import { equipos } from './equipos.js';
 import { familias } from './familias.js';
 import { proteccion, iid } from './proteccion.js';
 import { phoenix } from './phoenix.js';
+import { otros } from './otros.js';
 
-export const CATS = ['Protección', 'Caja moldeada', 'Bornes y distribución', 'Fuentes', 'Relés y contactores', 'PLC y módulos E/S', 'Switches y red', 'Control y red', 'Variadores', 'Servicios y puerta', 'Equipos en terreno', 'Estructura', 'Mis componentes'];
+export const CATS = ['Protección', 'Caja moldeada', 'Bornes y distribución', 'Fuentes', 'Relés y contactores', 'PLC y módulos E/S', 'Switches y red', 'Control y red', 'Variadores', 'Servicios y puerta', 'Prensas y tierra', 'Equipos en terreno', 'Estructura', 'Mis componentes'];
 
 const IN = [1, 2, 3, 4, 6, 10, 13, 16, 20, 25, 32, 40, 50, 63];
 const odd = (n, k = 1) => Array.from({ length: n }, (_, i) => String(k + 2 * i));
@@ -121,6 +122,7 @@ add({ id: 'riel', cat: 'Estructura', kind: 'riel', estr: 'rail', name: 'Riel DIN
 for (const [w, h] of [[25, 60], [40, 60], [40, 80], [60, 80], [80, 80]]) add({ id: `can${w}x${h}`, cat: 'Estructura', kind: 'canaleta', estr: 'duct', name: `Canaleta ranurada ${w}x${h}`, desc: `Canaleta PVC gris ${w} mm de ancho, ${h} mm de alto`, w: 300, h: w, d: h, cw: w, ch: h });
 
 equipos(add, { odd, pares, seq }); familias(add, { odd, pares, seq }); proteccion(add, { odd, pares, seq }); phoenix(add, { odd, pares, seq });
+otros(add, { odd, pares, seq });
 for (const c of L) if (c.kind === 'cm') c.cat = 'Caja moldeada'; else if (c.cat === 'Control y red') { if (c.red || c.kind === 'switch' || ['SW', 'RT'].includes(c.prefix)) c.cat = 'Switches y red'; else if (c.plc || ['PLC', 'BK', 'SPLC'].includes(c.prefix)) c.cat = 'PLC y módulos E/S'; }
 export const BASE = L;
 
