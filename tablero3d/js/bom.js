@@ -68,7 +68,9 @@ const NUEVOS = [[/ez9r3?6?225/, 'ez9r2'], [/140mt?-d/, 'gm140'], [/gw\s?96\s?206
   [/ctm-l2/, 'tranca'], [/\bc4p-s/, 'barrE'], [/\bc4p-e/, 'barrR'], [/er1032|pull ?cord/, 'pull'], [/drivecontrol/, 'dctrl'], [/bwu4977/, 'asi67'], [/bw2773/, 'peasi']];
 // familias.js: se reconocen por su código exacto (sin guiones ni espacios)
 const pega = s => s.toLowerCase().replace(/[\s.\-\/]/g, ''), COD = new Map();
-for (const c of BASE) if (c.auto) { if (c.code) COD.set(pega(c.code), { ref: c.id, o: null }); for (const [I, k] of Object.entries(c.cods || {})) COD.set(pega(k), { ref: c.id, o: { In: +I } }); }
+export const opcionesDe = (c, k) => Object.fromEntries((c.por || ['In']).map((n, i) => { const v = k.split('|')[i]; return [n, n === 'In' ? +v : v]; })); // 'In|curva|...' → opciones
+for (const c of BASE) if (c.auto || c.por) { if (c.code) COD.set(pega(c.code), { ref: c.id, o: null }); for (const [I, k] of Object.entries(c.cods || {})) COD.set(pega(k), { ref: c.id, o: opcionesDe(c, I) }); }
+for (const [p, I] of [[2, 25], [4, 25], [4, 40], [4, 63]]) COD.set(`a9r51${p}${I}`, { ref: 'rcd' + p, o: { In: I, sens: '30 mA', tipo: 'A' } }); // otra referencia del mismo iID
 function porCodigo(txt) {
   const p = String(txt).toLowerCase().split(/[\s,;()|]+/).filter(Boolean); let m = null;
   for (let i = 0; i < p.length; i++) for (let n = 1; n <= 3 && i + n <= p.length; n++) { const k = pega(p.slice(i, i + n).join('')), r = COD.get(k) || COD.get(k.replace(/r1$/, '') + 'r1'); if (r && k.length >= 6 && (!m || k.length > m.k)) m = { r, k: k.length }; }
@@ -84,8 +86,8 @@ export function clasificar(txt) {
   const lv = t.match(/lv4(29|30|31|32)(\d{3})/), cm = (na, I, p) => { const g = I > 250; return r(`nsx${na ? 'na' : ''}${g ? 630 : 250}_${p === 4 ? 4 : 3}`, { In: (g ? [400, 630] : na ? [100, 160, 250] : [16, 25, 32, 40, 50, 63, 80, 100, 125, 160, 200, 250]).find(x => x >= I) || 630 }); };
   if (lv) for (const c of BASE) if (c.kind === 'cm') for (const I of c.opts.In) if (codigo(c, { In: I }).toLowerCase() === lv[0]) return r(c.id, { In: I });
   if (/caja moldeada|molded case|moulded case|\bmccb\b|\bnsx\s?\d/.test(t) && !/accesorio|cubre|manilla|mando|bobina/.test(t)) { const x = num(t, /nsx\s?(\d+)/); return cm(/seccionador|switch.disconnector|nsx\s?\d+\s?na\b/.test(t), In || x || 100, P); }
-  const a9 = t.match(/a9f7[479]([1-4])(\d\d)/); if (a9) return r('mcb' + a9[1], { In: +a9[2], curva: 'C' });
-  const ez = t.match(/ez9f56([23])(\d\d)/); if (ez) return r('ez9_' + ez[1], { In: +ez[2], curva: 'C' });
+  const a9 = t.match(/a9f7([345679])([1-4])(\d\d)/); if (a9) return r('mcb' + a9[2], { In: +a9[3], curva: { 3: 'B', 6: 'B', 5: 'D' }[a9[1]] || 'C' });
+  const ez = t.match(/ez9f56([1-4])(\d\d)/); if (ez) return r('ez9_' + ez[1], { In: +ez[2], curva: 'C' });
   if (/cable|conductor|manguera|conector|cordset|prensa|gland|patch|robot(?!.*tm)|tornill|perno|soporte|bracket/.test(t)) return no;
   if (/diferencial|rccb|residual/.test(t)) return r(P === 2 ? 'rcd2' : 'rcd4', { In: In || 40, sens: /300\s*ma/.test(t) ? /selectiv|tipo s\b|300\s*ma[- ]?s\b/.test(t) ? '300 mA S' : '300 mA' : '30 mA' });
   if (/guardamotor|motor circuit/.test(t)) return r('gmot', { In: In || 4 });

@@ -1,5 +1,5 @@
 // Interfaz del diseñador: estado del proyecto, edición, paneles, listas, plano y guardado.
-import { BASE, CATS, MM, COL, GABS, FTEMP, TERMINALES, POTNOM, codigo, corriente, rating } from './catalogo.js';
+import { BASE, CATS, MM, COL, GABS, FTEMP, TERMINALES, POTNOM, codigo, corriente, rating, sinCodigo } from './catalogo.js';
 import { cambiarEquipo, estorban, hacerEspacio, K, unK, nomItem, analizar, rutear, revisar, encajar, nuevoTag, estructura, seccionPara, colorDe, marcar, marcasSerie, porBornera, sinBornera, filaDePuente, tiraPuente, ponerPuente, soltarPuentes } from './electrico.js';
 import { materiales, punteras, listaCables, listaMarcas, leerBOM, clasificar, csv } from './bom.js';
 import { plano, aSVG, aPDF, aDXF } from './plano.js';
@@ -129,6 +129,7 @@ function pintarProp() {
     h = `<h2>${esc(nomItem(it) || c.name)}</h2><p class="nota">${esc([c.desc, c.brand, it.cod || codigo(c, it.o)].filter(Boolean).join(' · '))}</p>`;
     if (c.kind !== 'tope') h += `<div class="${c.block ? 'dos' : ''}">${txt('i-tag', c.block ? 'Bornera' : 'Etiqueta', it.tag)}${c.block ? num('i-pos', 'Número', it.pos || '', 'min="1"') : ''}</div>`;
     for (const [k, v] of Object.entries(c.opts || {})) h += sl('o-' + k, { In: 'Corriente nominal (A)', curva: 'Curva', sens: 'Sensibilidad (S = selectivo)', ir: 'Regulación Ir (x In)', tipo: 'Clase', mando: 'Mando', color: 'Color' }[k] || k, v.map(x => opt(x, nn(x), it.o?.[k])).join(''));
+    if (sinCodigo(c, it.o) && !it.cod) h += '<p class="nota">El fabricante no tiene esta combinación en su catálogo. Cambia la corriente u otra opción.</p>';
     if (c.opts?.ir) h += `<p class="nota">Regulado a ${nn(corriente(c, it.o))} A.</p>`;
     if (c.block) h += `<label class="campo">Puente<select class="sel" id="i-pte" data-c="p">${opt('', 'Sin puente', it.pte || '')}${P.items.filter(x => x !== it && C(x)?.block && x.tag === it.tag && Math.abs((x.pos || 0) - (it.pos || 0)) < 3).map(x => opt(x.id, 'Con ' + nomItem(x), it.pte || '')).join('')}</select></label>`;
     if (c.pte && it.rail) { const fila = filaDePuente(P, cat, it), rg = l => `${esc(nomItem(l[0]))} a ${esc(nomItem(l.at(-1)))}`; h += '<h3>Puentes</h3>' + (fila.length < 2 ? '<p class="nota">Pega otro equipo igual a este en el riel para poder puentearlos.</p>' : `<table class="bor"><tbody>${c.pte.map((t, i) => { const l = tiraPuente(P, cat, it, t), hay = l.length > 1; return `<tr><td>${esc(t)}</td><td>${hay ? 'Unidos ' + rg(l) : '<span class="nota">Sin puente</span>'}</td><td>${hay && l.length >= fila.length ? '' : `<button class="lk" data-a="puente" data-v="${esc(t)}" id="pt-${i}">Unir ${rg(fila)}</button>`}${hay ? ` <button class="lk" data-a="sinPuente" data-v="${esc(t)}" id="pq-${i}">Quitar</button>` : ''}</td></tr>`; }).join('')}</tbody></table>`); }

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { BASE, codigo, corriente, enPuerta, rating } from '../js/catalogo.js';
 import { analizar, rutear, revisar, K, encajar, marcar, marcasSerie, localTerms, seccionPara, estorban, hacerEspacio, cambiarEquipo, filaDePuente, ponerPuente, soltarPuentes } from '../js/electrico.js';
 import { ejemplo, vacio } from '../js/ejemplo.js';
-import { materiales, listaCables, punteras, clasificar, leerBOM, listaMarcas } from '../js/bom.js';
+import { materiales, listaCables, punteras, clasificar, opcionesDe, leerBOM, listaMarcas } from '../js/bom.js';
 const cat = new Map(BASE.map(c => [c.id, c]));
 assert.equal(cat.size, BASE.length, 'ids repetidos');
 for (const c of BASE) { const t = [...c.top, ...c.bot]; assert.equal(new Set(t).size, t.length, c.id + ' bornes repetidos'); for (const k of [...(c.links || []).flat(), ...(c.bridge || []).flat(), ...Object.keys(c.sup || {}), ...Object.keys(c.emit || {}), ...(c.pe || []), ...(c.coil || [])]) assert(t.includes(k), `${c.id}: ${k}`); }
@@ -49,7 +49,8 @@ console.log('materiales', M.length, 'cables', L.length, 'lleno', [...R.lleno.val
     assert(!x.m3d || /^[a-z0-9]+$/.test(x.m3d), x.id); const T = [...(x.top || []), ...(x.bot || [])]; assert.equal(new Set(T).size, T.length, x.id);
     for (const k of [...(x.links || []).flat(), ...(x.bridge || []).flat(), ...Object.keys(x.sup || {}), ...Object.keys(x.emit || {}), ...(x.pe || [])]) assert(T.includes(k), x.id + ' ' + k);
     if (x.auto && x.code) assert.equal(clasificar('Suministro ' + x.code + ' ' + x.name).ref, x.id);
-    for (const [I, k] of Object.entries(x.cods || {})) { const r = clasificar('Interruptor ' + k); assert.deepEqual([r.ref, r.o.In], [x.id, +I]); assert.equal(codigo(x, { In: +I }), k); }
+    for (const [I, k] of Object.entries(x.cods || {})) { const r = clasificar('Interruptor ' + k); const op = opcionesDe(x, I); assert.equal(r.ref, x.id, k); assert.deepEqual(r.o, op); assert.equal(codigo(x, { ...x.def, ...op }), k); for (const [n, v] of Object.entries(op)) assert(x.opts[n].includes(v), x.id + ' ' + n + ' ' + v); }
+    if (x.por && x.def) assert(codigo(x, x.def), x.id); // la opción inicial existe en el catálogo
     if (x.kA) assert.equal(new Set(localTerms(x).map(t => t.x + '|' + t.y)).size, x.poles * 2, x.id);
   }
   { const { FICHA } = await import('../js/familias.js'), l = FICHA.flatMap(q => q.slice(3).map(k => [k, q])); assert.equal(new Set(l.map(q => q[0])).size, l.length); // cada ficha manda sobre un equipo del catálogo
@@ -97,7 +98,7 @@ console.log('materiales', M.length, 'cables', L.length, 'lleno', [...R.lleno.val
   { const de = i => P.wires.filter(w => w.b.startsWith(t(i).id + '|')).map(w => P.items.find(x => x.id === w.a.split('|')[0]).tag)[0]; for (const i of ['TM-01', 'TM-02', 'TM-03', 'TM-04']) assert.equal(de(i), 'RP-01'); assert.deepEqual([de('TC-01'), de('ID-01'), t('TC-01').ref], ['ID-01', 'TM-04', 'enchph']);
     t('ID-01').o.sens = '300 mA S'; assert(hay(/enchufe TC-01 le falta un diferencial de 30 mA/)); t('ID-01').o.sens = '30 mA'; assert.equal(clasificar('Enchufe riel DIN Phoenix').ref, 'enchph');
     const c = cat.get('nsx250_4'); assert.equal(corriente(c, { In: 50, ir: .8 }), 40); assert.equal(rating(c, { In: 50, ir: .8 }), '4x50A Ir 40A'); assert.equal(corriente(c, { In: 50 }), 50); t('TM-00').o.In = 63; assert(hay(/su protección es de 63 A/)); t('TM-00').o.ir = .8; assert(!hay(/su protección es de/)); t('TM-00').o.In = 50; t('TM-00').o.ir = 1; }
-  const n = P.wires.length; let k = 0; const s = cambiarEquipo(P, cat, t('TM-00'), 'nsxna250_4', () => 'q' + ++k); assert(s && s.tag.startsWith('SP') && s.o.In === 100); assert.equal(P.wires.length, n); assert(cambiarEquipo(P, cat, t('TM-01'), 'gmot', () => 'q' + ++k).o.In === 25); assert.equal(P.wires.length, n);
+  const n = P.wires.length; let k = 0; const s = cambiarEquipo(P, cat, t('TM-00'), 'nsxna250_4', () => 'q' + ++k); assert(s && s.tag.startsWith('SP') && s.o.In === 100); assert.equal(P.wires.length, n); assert(cambiarEquipo(P, cat, t('TM-01'), 'gmot', () => 'q' + ++k).o.In === 23); assert.equal(P.wires.length, n);
 }
 console.log('OK');
 // plano con símbolos de referencia: ningún conductor se pierde, los terminales son únicos y las flechas se enlazan de a dos

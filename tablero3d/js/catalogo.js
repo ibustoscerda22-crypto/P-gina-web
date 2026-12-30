@@ -2,6 +2,7 @@
 // conf:true = medida contrastada con ficha de fabricante; el resto es aproximada y editable.
 import { equipos } from './equipos.js';
 import { familias } from './familias.js';
+import { proteccion, iid } from './proteccion.js';
 
 export const CATS = ['Protección', 'Caja moldeada', 'Bornes y distribución', 'Fuentes', 'Relés y contactores', 'PLC y módulos E/S', 'Switches y red', 'Control y red', 'Variadores', 'Servicios y puerta', 'Equipos en terreno', 'Estructura', 'Mis componentes'];
 
@@ -25,7 +26,8 @@ for (const p of [2, 4]) add({
   brand: 'Schneider iID', w: 18 * p, h: 90.4, d: 74.3, conf: true, poles: p, power: true,
   top: p === 2 ? ['1', 'N'] : ['1', '3', '5', 'N'], bot: p === 2 ? ['2', "N'"] : ['2', '4', '6', "N'"],
   links: p === 2 ? [['1', '2'], ['N', "N'"]] : [['1', '2'], ['3', '4'], ['5', '6'], ['N', "N'"]],
-  opts: { In: [25, 40, 63, 80], sens: ['30 mA', '300 mA', '300 mA S'], tipo: ['AC', 'A', 'A-SI', 'B'] }, def: { In: p === 2 ? 25 : 40, sens: p === 2 ? '30 mA' : '300 mA', tipo: 'A' }
+  por: ['In', 'sens', 'tipo'], cods: { ...iid(p), ...(p === 2 ? { '25|30 mA|A': 'A9R21225' } : { '25|30 mA|A': 'A9R21425', '40|30 mA|A': 'A9R21440', '63|30 mA|A': 'A9R21463' }) },
+  opts: { In: [16, 25, 40, 63, 80, 100], sens: ['10 mA', '30 mA', '100 mA', '300 mA', '300 mA S', '500 mA', '500 mA S'], tipo: ['AC', 'A', 'A-SI', 'B'] }, def: { In: p === 2 ? 25 : 40, sens: p === 2 ? '30 mA' : '300 mA', tipo: 'A' }
 });
 for (const p of [3, 4]) add({
   id: `sec${p}`, cat: 'Protección', kind: 'sec', sym: 'polos', pol: 'sec', prefix: 'SP', name: `Seccionador INS ${p}P`, desc: `Interruptor seccionador rotativo ${POL[p]} bloqueable con candado`,
@@ -46,7 +48,7 @@ for (const na of [false, true]) for (const g of [false, true]) for (const p of [
   top: p === 4 ? ['1', '3', '5', 'N'] : ['1', '3', '5'], bot: p === 4 ? ['2', '4', '6', "N'"] : ['2', '4', '6'], links: p === 4 ? [...pares(3), ['N', "N'"]] : pares(3),
   opts: { In: g ? [400, 630] : na ? [100, 160, 250] : [16, 25, 32, 40, 50, 63, 80, 100, 125, 160, 200, 250], ...(na ? {} : { ir: g ? [0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1] : [0.7, 0.8, 0.9, 1] }), ...(g ? {} : { mando: ['palanca', 'en puerta'] }) }, def: { In: g ? 630 : na ? 250 : 100, ...(na ? {} : { ir: 1 }), ...(g ? {} : { mando: 'palanca' }) }
 });
-add({ id: 'gmot', cat: 'Protección', kind: 'gmot', sym: 'polos', pol: 'mcb', prefix: 'GM', name: 'Guardamotor 3P', desc: 'Guardamotor magnetotérmico regulable', brand: 'Schneider TeSys GV2', w: 45, h: 89, d: 78, conf: true, poles: 3, prot: true, power: true, top: ['1', '3', '5'], bot: ['2', '4', '6'], links: pares(3), opts: { In: [1, 1.6, 2.5, 4, 6.3, 10, 14, 18, 25, 32] }, def: { In: 4 } });
+add({ id: 'gmot', cat: 'Protección', kind: 'gmot', sym: 'polos', pol: 'mcb', prefix: 'GM', name: 'Guardamotor 3P', desc: 'Guardamotor magnetotérmico regulable', brand: 'Schneider TeSys GV2', w: 45, h: 89, d: 78, conf: true, poles: 3, prot: true, power: true, top: ['1', '3', '5'], bot: ['2', '4', '6'], links: pares(3), opts: { In: [.16, .25, .4, .63, 1, 1.6, 2.5, 4, 6.3, 10, 14, 18, 23, 25, 32] }, def: { In: 4 } });
 add({ id: 'spd4', cat: 'Protección', kind: 'spd', sym: 'caja', prefix: 'DPS', name: 'Descargador de sobretensión 4P', desc: 'DPS tipo 2, 40 kA', brand: 'Schneider Acti9', code: 'A9L40601', w: 72, h: 90, d: 66, top: ['L1', 'L2', 'L3', 'N'], bot: ['PE'], pe: ['PE'] });
 add({ id: 'pfus1', cat: 'Protección', kind: 'pfus', sym: 'polos', pol: 'fus', prefix: 'FU', name: 'Portafusible 10x38 1P', desc: 'Portafusible seccionable 10x38', brand: 'Schneider TeSys', code: 'DF101', w: 17.5, h: 79.3, d: 61, conf: true, poles: 1, prot: true, power: true, top: ['1'], bot: ['2'], links: [['1', '2']], opts: { In: [1, 2, 4, 6, 10, 16, 20, 25, 32] }, def: { In: 2 } });
 
@@ -117,7 +119,7 @@ cam({ id: 'torre', sym: 'caja', prefix: 'TS', name: 'Torreta 3 colores + bocina'
 add({ id: 'riel', cat: 'Estructura', kind: 'riel', estr: 'rail', name: 'Riel DIN 35x7,5', desc: 'Riel simétrico ranurado', w: 300, h: 35, d: 7.5 });
 for (const [w, h] of [[25, 60], [40, 60], [40, 80], [60, 80], [80, 80]]) add({ id: `can${w}x${h}`, cat: 'Estructura', kind: 'canaleta', estr: 'duct', name: `Canaleta ranurada ${w}x${h}`, desc: `Canaleta PVC gris ${w} mm de ancho, ${h} mm de alto`, w: 300, h: w, d: h, cw: w, ch: h });
 
-equipos(add, { odd, pares, seq }); familias(add, { odd, pares, seq });
+equipos(add, { odd, pares, seq }); familias(add, { odd, pares, seq }); proteccion(add, { odd, pares, seq });
 for (const c of L) if (c.kind === 'cm') c.cat = 'Caja moldeada'; else if (c.cat === 'Control y red') { if (c.red || c.kind === 'switch' || ['SW', 'RT'].includes(c.prefix)) c.cat = 'Switches y red'; else if (c.plc || ['PLC', 'BK', 'SPLC'].includes(c.prefix)) c.cat = 'PLC y módulos E/S'; }
 export const BASE = L;
 
@@ -142,20 +144,18 @@ export const POTNOM = { L1: 'Fase R', L2: 'Fase S', L3: 'Fase T', N: 'Neutro', P
 export const corriente = (c, o) => c?.prot ? +(+o?.In * (+o?.ir || 1)).toFixed(1) : +o?.In; // la que deja pasar: en un caja moldeada regulable es Ir
 export const enPuerta = (c, o) => c?.kind === 'cm' && !c.g && o?.mando === 'en puerta'; // equipo en la placa con la manilla en la puerta
 export function codigo(c, o = {}) {
+  if (c.por) return c.cods[c.por.map(k => o[k]).join('|')] || ''; // el código depende de varias opciones
   if (c.serie === 'Easy9') return c.kind === 'mcb' ? `EZ9F56${c.poles}${String(o.In).padStart(2, '0')}` : 'EZ9R36225';
   if (c.kA) return c.cods?.[o.In] || ''; // familias de caja moldeada: un código por corriente
   if (c.kind === 'secp' && c.serie) return { Lovato: { 40: 'GA040C + GAX42040C', 63: 'GA063C + GAX42063C' }, Eaton: { 32: 'P1-32/EA/SVB/N', 63: 'P3-63/EA/SVB/N' }, Siemens: { 63: '3LD2504-0TK53' } }[c.serie][o.In] || '';
-  if (c.kind === 'mcb' && c.brand === 'Schneider iC60N' && o.curva === 'C') return `A9F79${c.poles}${String(o.In).padStart(2, '0')}`;
+  if (c.kind === 'mcb' && c.brand === 'Schneider iC60N') return `A9F7${{ B: c.poles === 4 && +o.In >= 6 && +o.In !== 13 ? 6 : 3, C: 9, D: 5 }[o.curva || 'C']}${c.poles}${String(o.In).padStart(2, '0')}`;
   if (enPuerta(c, o)) return `${codigo(c, { In: o.In })} + LV429340T`; // manilla rotativa prolongada roja y amarilla, eje de 185 a 600 mm
   if (c.kind === 'cm') { // NSX...F: TM-D hasta 250 A y Micrologic 2.3 en 400 y 630 A; en 4P con neutro protegido (4d)
     const I = +o.In, q = c.poles === 4; if (c.g) return 'LV' + ({ 400: c.na ? 432756 : 432676, 630: c.na ? 432956 : 432876 }[I] + q);
     if (c.na) return 'LV' + ({ 100: 429629, 160: 430629, 250: 431629 }[I] + (q ? 10 : 0));
     return 'LV' + ({ 100: 429630, 80: 429631, 63: 429632, 50: 429633, 40: 429634, 32: 429635, 25: 429636, 16: 429637, 160: 430630, 125: 430631, 250: 431630, 200: 431631 }[I] + (q ? 20 : 0));
   }
-  if (c.id === 'rcd2' && o.sens === '30 mA' && o.tipo === 'A' && +o.In === 25) return 'A9R21225';
-  if (c.id === 'rcd4' && o.sens === '30 mA') return { 'A25': 'A9R21425', 'A40': 'A9R21440', 'A63': 'A9R21463' }[o.tipo + o.In] || '';
-  if (c.id === 'rcd4' && o.sens === '300 mA S') return { 'AC40': 'A9R15440', 'A40': 'A9R25440', 'A63': 'A9R25463', 'A-SI40': 'A9R35440', 'A-SI63': 'A9R35463' }[o.tipo + o.In] || '';
-  if (c.id === 'gmot') return { 1: 'GV2ME05', 1.6: 'GV2ME06', 2.5: 'GV2ME07', 4: 'GV2ME08', 6.3: 'GV2ME10', 10: 'GV2ME14', 14: 'GV2ME16', 18: 'GV2ME20', 25: 'GV2ME22', 32: 'GV2ME32' }[o.In] || '';
+  if (c.id === 'gmot') return { .16: 'GV2ME01', .25: 'GV2ME02', .4: 'GV2ME03', .63: 'GV2ME04', 23: 'GV2ME21', 1: 'GV2ME05', 1.6: 'GV2ME06', 2.5: 'GV2ME07', 4: 'GV2ME08', 6.3: 'GV2ME10', 10: 'GV2ME14', 14: 'GV2ME16', 18: 'GV2ME20', 25: 'GV2ME22', 32: 'GV2ME32' }[o.In] || '';
   if (c.kind === 'secp') { const b = { 40: ['VCF2', 'VZ11'], 63: ['VCF3', 'VZ12'], 80: ['VCF4', 'VZ12'] }[o.In]; return b ? b.slice(0, c.poles - 2).join(' + ') : ''; }
   if (c.kind === 'sec' && c.brand) { const b = { 40: 28900, 63: 28902, 80: 28904 }[o.In]; return b ? String(b + c.poles - 3 + (o.color === 'negro' ? 0 : 16)) : ''; }
   if (c.id === 'pil') return { blanco: 'XB5AVB1', verde: 'XB5AVB3', rojo: 'XB5AVB4', amarillo: 'XB5AVB5', azul: 'XB5AVB6' }[o.color] || '';
@@ -165,9 +165,11 @@ export function codigo(c, o = {}) {
 export function rating(c, o = {}) {
   const n = v => String(v).replace('.', ',');
   if (c.kind === 'mcb') return `${c.poles}x${o.curva}${n(o.In)}A`;
-  if (c.kind === 'rcd') return `${c.poles}x${n(o.In)}A ${o.sens}${o.tipo ? ' clase ' + o.tipo : ''}`;
+  if (c.kind === 'rcd') return `${c.poles}x${c.prot && o.curva ? o.curva : ''}${n(o.In)}A ${o.sens}${o.tipo ? ' clase ' + o.tipo : ''}`;
   if (['sec', 'secp', 'cm'].includes(c.kind)) return `${c.poles}x${n(o.In)}A${c.prot && o.ir && +o.ir !== 1 ? ` Ir ${n(corriente(c, o))}A` : ''}`;
   if (o.In) return `${n(o.In)}A`;
   if (c.kind === 'psu') return `${c.emit['+'] === '+24' ? '24V' : '30V'}/${c.amp}A`;
   return '';
 }
+/* la combinación elegida no tiene código en el catálogo del fabricante */
+export const sinCodigo = (c, o) => !!c?.por && !codigo(c, o);

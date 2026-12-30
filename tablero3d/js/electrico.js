@@ -353,19 +353,19 @@ export function revisar(P, cat, A, R) {
   for (const r of A.items) if (A.C(r).kind === 'rep' && /^L\d/.test(A.netOf(K(r.id, A.C(r).top[0]))?.pot || '')) {
     const l = arriba(r).filter(i => A.C(i).power || A.C(i).kind === 'rep'); if (l.some(i => A.C(i).kind === 'rep')) continue;
     const va = [['un diferencial general', i => A.C(i).kind === 'rcd'], ['un automático de caja moldeada', i => A.C(i).kind === 'cm' && !A.C(i).na]], k = va.findIndex(([, f], n) => !l[n] || !f(l[n]));
-    if (k >= 0) e(1, `Entrada de ${nomItem(r)}: ${k ? `antes de ${nomItem(l[k - 1])}` : `antes de ${nomItem(r)}`} va ${va[k][0]}. Orden: caja moldeada, diferencial general y repartidor.`, { t: 'item', id: k ? l[k - 1].id : r.id });
+    if (k >= 0 && !(l[0] && A.C(l[0]).dif)) e(1, `Entrada de ${nomItem(r)}: ${k ? `antes de ${nomItem(l[k - 1])}` : `antes de ${nomItem(r)}`} va ${va[k][0]}. Orden: caja moldeada, diferencial general y repartidor.`, { t: 'item', id: k ? l[k - 1].id : r.id });
   }
   // enchufes: automático y diferencial de 30 mA propios, después del repartidor
   for (const t of A.items) if (A.C(t).kind === 'enchufe') {
     const l = arriba(t); if (!l.length) continue; const n = l.findIndex(i => ['rep', 'acom'].includes(A.C(i).kind)), u = n < 0 ? l : l.slice(0, n), fa = [];
-    if (!u.some(i => A.C(i).kind === 'mcb')) fa.push('un automático'); if (!u.some(i => A.C(i).kind === 'rcd' && i.o?.sens === '30 mA')) fa.push('un diferencial de 30 mA');
+    if (!u.some(i => A.C(i).kind === 'mcb' || A.C(i).kind === 'rcd' && A.C(i).prot)) fa.push('un automático'); if (!u.some(i => A.C(i).kind === 'rcd' && i.o?.sens === '30 mA')) fa.push('un diferencial de 30 mA');
     if (fa.length) e(1, `Al enchufe ${nomItem(t)} le falta ${fa.join(' y ')} en su circuito.`, { t: 'item', id: t.id });
   }
   const difs = A.items.filter(i => A.C(i).kind === 'rcd');
   for (const d of difs) {
     const s = { t: 'item', id: d.id }, red = A.netOf(K(d.id, A.C(d).top[0])), I = +d.o?.In; if (!red?.pot) continue;
     const suma = sumaBajo(d);
-    if (!(red.prot && red.prot <= I) && !(suma && suma <= I)) e(1, `${nomItem(d)} es de ${I} A y ${red.prot ? `su protección es de ${red.prot} A` : 'no tiene un termomagnético antes'}; los de abajo suman ${suma} A. RIC N°02, 6.2.6.`, s);
+    if (!A.C(d).prot && !(red.prot && red.prot <= I) && !(suma && suma <= I)) e(1, `${nomItem(d)} es de ${I} A y ${red.prot ? `su protección es de ${red.prot} A` : 'no tiene un termomagnético antes'}; los de abajo suman ${suma} A. RIC N°02, 6.2.6.`, s);
     for (const u of sube.get(d.id) || []) if (A.C(u).kind === 'rcd' && !/S$/.test(u.o?.sens || '')) e(1, `${nomItem(u)} y ${nomItem(d)} están en serie y pueden saltar juntos; usa uno selectivo (S) en ${nomItem(u)}. RIC N°05, 8.7.7.7.`, { t: 'item', id: u.id });
   }
   for (const [id, l] of sube) { const it = A.byId.get(id), c = A.C(it), tri = c.kind === 'vdf' && /^L/.test(c.sup?.L3 || ''); if (!['vdf', 'psu'].includes(c.kind)) continue; for (const u of l) if (A.C(u).kind === 'rcd' && u.o?.tipo && (tri ? u.o.tipo !== 'B' : u.o.tipo === 'AC')) e(1, `${nomItem(it)} depende de ${nomItem(u)}, que es clase ${u.o.tipo}; ${tri ? 'un variador trifásico puede necesitar clase B' : 'una carga no lineal pide clase A'}. RIC N°05, 7.8.3.`, { t: 'item', id: u.id }); }
