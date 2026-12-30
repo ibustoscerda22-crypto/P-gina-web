@@ -17,7 +17,7 @@ const hijo = (e, n) => e?.h.find(x => x.n === n), hijos = (e, n) => e?.h.filter(
 const todos = (e, n, l = []) => { for (const x of e.h) { if (x.n === n) l.push(x); todos(x, n, l); } return l; };
 const num = v => +v || 0;
 const giro = ([x, y], r) => { for (let i = 0; i < ((r % 4) + 4) % 4; i++) [x, y] = [-y, x]; return [x, y]; };
-const FUERA = [[0, 4], [-4, 0], [0, -4], [4, 0]]; // el borne guardado queda 4 px hacia dentro según su orientación (n, e, s, o)
+const FUERA = [[0, -4], [4, 0], [0, 4], [-4, 0]]; // el borne se guarda 4 px hacia dentro del punto de conexión según su orientación (n, e, s, o)
 const color = c => c === 'black' ? '#000000' : c === 'white' ? '#ffffff' : c === 'red' ? '#c81e25' : c || '#000000';
 const estilo = s => Object.fromEntries(String(s || '').split(';').map(q => q.split(':')));
 
@@ -28,7 +28,7 @@ export function qetAHojas(xml, P, { rotulo: T = null, fecha = '' } = {}) {
   const X = v => ox + v * k, Y = v => oy + v * k;
   // dónde está cada elemento, para las referencias cruzadas entre folios
   const sitio = new Map(); folios.forEach((f, i) => { for (const e of hijos(hijo(f, 'elements'), 'element')) {
-    const t = hijos(hijo(e, 'terminals'), 'terminal')[0], o = num(t?.a.orientation), q = t ? giro([num(t.a.x) + FUERA[o][0], num(t.a.y) + FUERA[o][1]], num(e.a.orientation)) : [0, 0], en = (v, paso, n) => Math.max(0, Math.min(n - 1, Math.floor((v - 20.5) / paso)));
+    const t = hijos(hijo(e, 'terminals'), 'terminal')[0], o = num(t?.a.orientation), q = t ? giro([num(t.a.x) - FUERA[o][0], num(t.a.y) - FUERA[o][1]], num(e.a.orientation)) : [0, 0], en = (v, paso, n) => Math.max(0, Math.min(n - 1, Math.floor((v - 20.5) / paso)));
     sitio.set(e.a.uuid, `${i + 1}-${'ABCDEFGHIJ'[en(num(e.a.y) + q[1], 80, 10)]}${en(num(e.a.x) + q[0], 61, 21)}`); } });
 
   return folios.map((f, nf) => {
