@@ -176,9 +176,17 @@ function impresos(c, it, base, ml) {
 }
 /* dónde va la etiqueta del equipo: [y, alto, z o null para apoyarla en el frente] */
 const ETI = { cm: c => c.kA ? [c.h * .29, 7] : c.g ? [88, 9] : [48.5, 7], mcb: [-27.4, 6], rcd: [-27.4, 6], gmot: [-27, 7], pfus: [-24, 5.4], sec: [-34, 5.6, 36.6, 13.4], spd: [-34, 7], cont: c => [-c.h * .31, 7], rseg: c => c.id === 'xpsuaf' ? [15, 6.4] : [c.id === 'psr' ? 31 : 13, 5], psu: c => c.id === 'psasi' ? [-41, 9] : [-15.4, 6.4], modulo: c => c.id === 'plc' ? [18, 8] : c.id === 'gwasi' ? [40, 0] : [-23, 8], switch: c => [-c.h / 2 + 6.5, 7], vdf: c => c.pf ? [-22, 9] : [c.h * .08, 10], enchufe: [-31, 7], rep: [-41, 7] };
-const GEO = new Map(), ZE = new Map();
+const GEO = new Map(), ZE = new Map(), claveGeo = (c, color = '') => c.id + '|' + color + '|' + [c.w, c.h, c.d, c.rev || 0], botar = g => g?.traverse(m => m.geometry?.dispose());
+/* arma un modelo solo para la foto del catálogo y después libera lo que no estaba ya en uso */
+export function efimero(c, mallas, usar) {
+  const key = claveGeo(c), a = GEO.get(key), pr = new Map(PR);
+  try { return usar(modelo(c, null, mallas)); } finally {
+    const b = GEO.get(key); if (b !== a) { botar(b); if (a) GEO.set(key, a); else GEO.delete(key); ZE.delete(key); }
+    for (const [k, L] of [...PR]) if (pr.get(k) !== L) { for (const m of L) { m.material.map?.dispose(); m.material.dispose(); m.geometry.dispose(); } if (pr.has(k)) PR.set(k, pr.get(k)); else PR.delete(k); }
+  }
+}
 export function modelo(c, it, mallas) {
-  const G = new THREE.Group(), color = it?.o?.color || '', key = c.id + '|' + color + '|' + [c.w, c.h, c.d, c.rev || 0]; let base = GEO.get(key); const ml = mallas.get(c.id);
+  const G = new THREE.Group(), color = it?.o?.color || '', key = claveGeo(c, color); let base = GEO.get(key); const ml = mallas.get(c.id);
   if (!base || base.userData.ml !== ml) { if (ml) base = mallaGrupo(ml, c, it); else { const p = new Pieza(), f = c.propio ? 'libre' : c.gen ? 'gen' : CUAL[c.kind] || c.kind; (B[f] || B.libre).call(B, p, c, it); base = p.grupo(); } base.userData.ml = ml; GEO.set(key, base); ZE.delete(key); }
   G.add(base.clone()); for (const m of impresos(c, it, base, ml)) G.add(m.clone());
   if (enPuerta(c, it?.o)) { const p = new Pieza(), x = (c.poles - 3) * 17.5; p.caja(86, 66, 34, x, 1, c.d - 32, '#23272d', 3); p.cil(14, 8, x, 1, c.d + 2, '#8b929a', 'z', METAL, 28); G.add(p.grupo()); }

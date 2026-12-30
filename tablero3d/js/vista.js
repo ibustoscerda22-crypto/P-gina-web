@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { manilla, modelo, riel, canaleta, gabinete, puerta, conductor, terminal, marca, mat } from './modelos.js';
+import { manilla, modelo, efimero, riel, canaleta, gabinete, puerta, conductor, terminal, marca, mat } from './modelos.js';
 import { itemPos, termPos, unK, K, FIELDY, puentes } from './electrico.js';
 import { enPuerta, FER, OD } from './catalogo.js';
 
@@ -61,8 +61,12 @@ export class Vista {
 let foto;
 export function miniatura(c, mallas) {
   if (!foto) { const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); r.setSize(144, 144, false); r.toneMapping = THREE.NeutralToneMapping; r.toneMappingExposure = .85; const sc = new THREE.Scene(), pm = new THREE.PMREMGenerator(r); sc.environment = pm.fromScene(new RoomEnvironment(), .04).texture; sc.environmentIntensity = .8; const l = new THREE.DirectionalLight('#fff', 1.9); l.position.set(-200, 500, 800); sc.add(l); foto = { r, sc, cam: new THREE.PerspectiveCamera(20, 1, 1, 9000) }; }
-  const { r, sc, cam } = foto, g = c.estr === 'rail' ? riel({ x: 0, y: 0, len: 130 }) : c.estr ? canaleta({ o: 'h', x: 0, y: 0, len: 130, w: c.cw, h: c.ch }) : modelo(c, null, mallas), b = new THREE.Box3().setFromObject(g), m = b.getCenter(new THREE.Vector3()), t = b.getSize(new THREE.Vector3()), d = new THREE.Vector3(.42, .28, 1).normalize();
-  sc.add(g); const R = Math.hypot(Math.max(t.x, t.y * .4) , t.y, t.z * .5) / 2; cam.position.copy(m).addScaledVector(d, R / Math.tan(Math.PI / 18) + t.z * .3); cam.lookAt(m); r.render(sc, cam); sc.remove(g); return r.domElement.toDataURL();
+  const { r, sc, cam } = foto, tomar = g => {
+    const b = new THREE.Box3().setFromObject(g), m = b.getCenter(new THREE.Vector3()), t = b.getSize(new THREE.Vector3()), d = new THREE.Vector3(.42, .28, 1).normalize();
+    sc.add(g); const R = Math.hypot(Math.max(t.x, t.y * .4), t.y, t.z * .5) / 2; cam.position.copy(m).addScaledVector(d, R / Math.tan(Math.PI / 18) + t.z * .3); cam.lookAt(m); r.render(sc, cam); sc.remove(g); return r.domElement.toDataURL();
+  };
+  if (!c.estr) return efimero(c, mallas, tomar);
+  const g = c.estr === 'rail' ? riel({ x: 0, y: 0, len: 130 }) : canaleta({ o: 'h', x: 0, y: 0, len: 130, w: c.cw, h: c.ch }), s = tomar(g); g.traverse(m => m.geometry?.dispose()); return s;
 }
 /* visor pequeño para revisar un modelo importado */
 export class Mini {
