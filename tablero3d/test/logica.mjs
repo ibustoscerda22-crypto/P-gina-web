@@ -52,6 +52,8 @@ console.log('materiales', M.length, 'cables', L.length, 'lleno', [...R.lleno.val
     for (const [I, k] of Object.entries(x.cods || {})) { const r = clasificar('Interruptor ' + k); assert.deepEqual([r.ref, r.o.In], [x.id, +I]); assert.equal(codigo(x, { In: +I }), k); }
     if (x.kA) assert.equal(new Set(localTerms(x).map(t => t.x + '|' + t.y)).size, x.poles * 2, x.id);
   }
+  { const { FICHA } = await import('../js/familias.js'), l = FICHA.flatMap(q => q.slice(3).map(k => [k, q])); assert.equal(new Set(l.map(q => q[0])).size, l.length); // cada ficha manda sobre un equipo del catálogo
+    for (const [k, q] of l) { const c = [...cat.values()].find(c => c.code === k); assert(c?.conf, k); assert.deepEqual([c.w, c.h, c.d], q.slice(0, 3), k); } }
   for (const [k, id, In] of [['LV510332', 'cvs100f_3', 32], ['LV510322', 'cvs100b_4', 32], ['LV516303', 'cvs160b_3', 160], ['LV540306', 'cvs400f_3', 400], ['LV426104', 'nsxme_3', 50], ['1SDA066807R1', 'xt1b_3', 100], ['1SDA068057R1', 'xt3n_3', 160]]) { const r = clasificar('Automatico caja moldeada ' + k); assert.deepEqual([r.ref, r.o.In], [id, In], k); }
   for (const [k, id] of [['Switch 1783-CMS10DP', 'k1783cms10dp'], ['NDR-120-24 fuente', 'kndr12024'], ['Modulo AXL F DI16/1 2688310', 'k2688310'], ['6ES7 215-1AG40-0XB0 CPU 1215C', 'k6es72151ag400xb0'], ['WAGO 750-1405', 'k7501405'], ['2702327 FL SWITCH 2208', 'k2702327']]) assert.equal(clasificar(k).ref, id, k);
   for (const x of cat.values()) if (x.kind === 'cm' && !x.kA) { assert.equal(new Set(localTerms(x).map(t => t.x + '|' + t.y)).size, x.poles * 2); for (const I of x.opts.In) { const k = codigo(x, { In: I }), r = clasificar('Interruptor ' + k); assert(/^LV4\d{5}$/.test(k), x.id + I); assert.deepEqual([r.ref, r.o.In], [x.id, I]); } }
@@ -117,7 +119,7 @@ console.log('OK');
     const Z = structuredClone(P), de = r => filaDePuente(Z, cat, Z.items.find(i => i.ref === r)), fu = de('fusb'), rl = de('rele6'); assert(fu.length > 1 && rl.length > 1);
     ponerPuente(fu, '1', true); ponerPuente(rl, 'A2', true); const en = new Set(fu.slice(1).map(i => i.id + '|1')); Z.wires = Z.wires.filter(w => !en.has(w.a) && !en.has(w.b));
     let A2 = analizar(Z, cat); assert(fu.every(i => A2.netOf(i.id + '|1') === A2.netOf(fu[0].id + '|1') && A2.netOf(i.id + '|1').pot === '+24')); assert(!revisar(Z, cat, A2, rutear(Z, cat)).some(v => /puente/i.test(v.msg))); prueba(Z);
-    const m = materiales(Z, cat, A2, rutear(Z, cat)); assert.equal(m.find(x => /polos para borne portafusible/.test(x.desc)).cod, '2004-4' + String(fu.length).padStart(2, '0')); assert(m.some(x => x.cod === 'FBST 500-PLC'));
+    const m = materiales(Z, cat, A2, rutear(Z, cat)); assert.equal(m.find(x => /polos para borne portafusible/.test(x.desc)).cod, '2004-4' + String(fu.length).padStart(2, '0')); assert(m.some(x => x.cod === '2966838'));
     fu.at(-1).x += 30; assert(revisar(Z, cat, analizar(Z, cat), rutear(Z, cat)).some(v => /ya no están pegados/.test(v.msg))); soltarPuentes(Z, new Set([fu[0].id])); assert(!fu[1].pts); ponerPuente(rl, 'A2', false); assert(rl.every(i => !i.pts));
   }
   assert(prueba(P).folios.includes('ALIMENTADORES')); // al borrar un contactor el motor queda sin fuerza: se avisa y el plano igual sale completo

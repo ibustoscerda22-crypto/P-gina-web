@@ -1,6 +1,20 @@
 // Familias completas por marca: caja moldeada, fuentes, PLC, módulos de E/S y switches, en tablas cortas.
 // Medidas en mm. conf = medida tomada de la ficha del fabricante. cods = código comercial por corriente. m3d = malla oficial del fabricante, si la hay.
-export function familias(add, { odd, pares, seq }) {
+/* Medidas comprobadas con ficha: [ancho, alto, fondo, ...códigos]. Mandan sobre las de las tablas de abajo. */
+export const FICHA = [
+  [55, 132, 105, '1769-L33ER', '1769-L33ERM', '1769-L36ERM'], [100, 144, 105, '1769-L16ER-BB1B', '1769-L18ER-BB1B'], [115, 118, 105, '1769-L24ER-QB1B'], [140, 118, 105, '1769-L24ER-QBFC1B'],
+  [98.1, 144, 136.8, '5069-L306ERS2', '5069-L320ERS2', '5069-L330ERS2'], [22, 144.6, 105.4, '5069-FPD'], [35, 118, 87, '1769-OW8I', '1769-IQ6XOW4', '1769-IF4', '1769-IT6', '1769-IR6'], [70, 118, 87, '1769-PA4', '1769-PB4'],
+  [110, 90, 87, '1763-L16BWA'], [180, 90, 87, '1766-L32BXB'], [44, 114, 70, '1783-USP8T'], [91.4, 129.5, 116.7, '1783-BMS10CL', '1783-BMS10CGL'], [127, 129.5, 135.8, '1783-BMS20CL', '1783-BMS20CGN'],
+  [91.4, 160.7, 151.6, '1783-MMS10', '1783-MMS10B', '1783-MMS10E'], [111.7, 160.7, 151.6, '1783-MMS10EA'], [35.1, 131.6, 104.9, '1783-NATR'],
+  [45, 126.9, 75, '2404267', '1151412'], [40, 122.4, 36.9, '1088135'], [55, 122.4, 36.9, '1088136'],
+  [49.5, 96.8, 71.9, '750-362', '750-352'], [61.5, 100, 71.9, '750-375'], [12, 100, 67.8, '750-430', '750-530', '750-652'], [12, 100, 69.8, '750-402', '750-504', '750-455', '750-459', '750-555', '750-559', '750-461', '750-469', '750-513', '750-602', '750-600', '750-626'],
+  [90, 100, 75, '6ES7212-1AE40-0XB0'], [130, 100, 75, '6ES7215-1AG40-0XB0'], [150, 100, 75, '6ES7217-1AG40-0XB0'], [70, 100, 75, '6ES7223-1BL32-0XB0'],
+  [45, 100, 75, ...['221-1BF32', '221-1BH32', '222-1BF32', '222-1BH32', '222-1HF32', '223-1BH32', '231-4HD32', '231-4HF32', '232-4HB32', '231-5PD32', '231-5QD32'].map(m => `6ES7${m}-0XB0`)],
+  [35, 147, 129, '6ES7511-1AL03-0AB0', '6ES7513-1AM03-0AB0'], [50, 117, 74, '6ES7155-6AU01-0BN0'], [15, 117, 74, '6ES7131-6BF01-0BA0', '6ES7131-6BH01-0BA0', '6ES7132-6BH01-0BA0', '6ES7134-6HD01-0BA1', '6ES7136-6BA01-0CA0', '6ES7136-6DB00-0CA0'],
+  [45, 100, 87, '6GK5005-0BA00-1AB2'], [60, 147, 125, '6GK5108-0BA00-2AC2'], [40, 117, 109, '6GK5208-0BA00-2AB2'], [80, 117, 109, '6GK5216-0BA00-2AB2'],
+];
+export function familias(poner, { odd, pares, seq }) {
+  const ficha = new Map(FICHA.flatMap(([w, h, d, ...l]) => l.map(k => [k, { w, h, d, conf: true }]))), add = c => poner(ficha.has(c.code) ? { ...c, ...ficha.get(c.code) } : c);
   const SE = 'Schneider', PX = 'Phoenix Contact', AB = 'Allen-Bradley', WG = 'WAGO', SI = 'Siemens', MW = 'Mean Well', POL = { 3: 'tripolar', 4: 'tetrapolar' };
   const V24 = { '24V': '+24', '0V': '0V' }, MONO = { L: 'L', N: 'NL' }, TRI = { L1: 'L', L2: 'L', L3: 'L' }, nn = v => String(v).replace('.', ','), idDe = s => 'k' + s.toLowerCase().replace(/[^a-z0-9]/g, '');
 
@@ -18,8 +32,8 @@ export function familias(add, { odd, pares, seq }) {
   const NM = [16, 25, 32, 40, 50, 63, 80, 100, 125, 160];
   for (const [L, kA, b] of [['E', 16, 426100], ['B', 25, 426200]]) cm({ id: `nsxm${L.toLowerCase()}_3`, marca: 'Schneider ComPacT', serie: `NSXm ${L}`, kA, p: 3, In: NM, cod: n1(b), paso: 27, w: 81, h: 137, d: 80, conf: true, def: 100 });
   cm({ id: 'nsxme_4', marca: 'Schneider ComPacT', serie: 'NSXm E', kA: 16, p: 4, In: NM, paso: 27, w: 108, h: 137, d: 80, conf: true, def: 100 });
-  cm({ id: 'ezc100n_3', marca: 'Schneider Easypact', serie: 'EZC100N', kA: 18, p: 3, In: [15, 20, 25, 30, 40, 50, 60, 75, 80, 100], cod: v => 'EZC100N3' + String(v).padStart(3, '0'), paso: 25, w: 75, h: 130, d: 60 });
-  cm({ id: 'ezc250n_3', marca: 'Schneider Easypact', serie: 'EZC250N', kA: 25, p: 3, In: [100, 125, 150, 160, 175, 200, 225, 250], cod: v => 'EZC250N3' + v, w: 105, h: 165, d: 60 });
+  cm({ id: 'ezc100n_3', marca: 'Schneider Easypact', serie: 'EZC100N', kA: 18, p: 3, In: [15, 20, 25, 30, 40, 50, 60, 75, 80, 100], cod: v => 'EZC100N3' + String(v).padStart(3, '0'), paso: 25, w: 75, h: 130, d: 60, conf: true });
+  cm({ id: 'ezc250n_3', marca: 'Schneider Easypact', serie: 'EZC250N', kA: 25, p: 3, In: [100, 125, 150, 160, 175, 200, 225, 250], cod: v => 'EZC250N3' + v, w: 105, h: 165, d: 60, conf: true });
   // ABB Tmax XT, disparo termomagnético, terminales frontales
   const X1 = [16, 20, 25, 32, 40, 50, 63, 80, 100, 125, 160], X3 = [63, 80, 100, 125, 160, 200, 250], X2 = [16, 20, 25, 32, 40, 50, 63, 80, 100, 125, 160, 200, 225, 250], sda = n => `1SDA0${n}R1`, neu = { nder: true };
   for (const [L, kA, d, b3, b4] of [['B', 18, 0, 66799, 66810], ['C', 25, 2, 67391, 67400], ['N', 36, 3, 67411, 67419]]) {
@@ -30,12 +44,12 @@ export function familias(add, { odd, pares, seq }) {
     cm({ id: `xt3${L.toLowerCase()}_3`, m3d: 'xt33', marca: 'ABB SACE Tmax', serie: `XT3${L} 250`, kA, p: 3, In: X3, cod: (_, i) => sda(b3 + i), w: 105, h: 150, d: 98.9, conf: true });
     cm({ id: `xt3${L.toLowerCase()}_4`, m3d: 'xt34', marca: 'ABB SACE Tmax', serie: `XT3${L} 250`, kA, p: 4, In: X3, cod: (_, i) => sda(b4 + i), ...neu, w: 140, h: 150, d: 98.9, conf: true });
   }
-  cm({ id: 'xt4n_4', m3d: 'xt44', marca: 'ABB SACE Tmax', serie: 'XT4N 250', kA: 36, p: 4, In: X2, ir: IR, ...neu, w: 140, h: 160, d: 112.7, conf: true });
-  for (const p of [3, 4]) cm({ id: `xt2n_${p}`, m3d: `xt2${p}`, marca: 'ABB SACE Tmax', serie: 'XT2N 160', kA: 36, p, In: X1, ir: IR, paso: 30, ...neu, w: p * 30, h: 130, d: 115, conf: true, def: 100 });
+  cm({ id: 'xt4n_4', m3d: 'xt44', marca: 'ABB SACE Tmax', serie: 'XT4N 250', kA: 36, p: 4, In: X2, cod: v => ({ 200: sda(68109), 250: sda(68111) })[v] || '', ir: IR, ...neu, w: 140, h: 160, d: 112.7, conf: true });
+  for (const p of [3, 4]) cm({ id: `xt2n_${p}`, m3d: `xt2${p}`, marca: 'ABB SACE Tmax', serie: 'XT2N 160', kA: 36, p, In: X1, cod: p === 3 ? (v, i) => v >= 40 ? sda(67010 + i) : '' : undefined, ir: IR, paso: 30, ...neu, w: p * 30, h: 130, d: 115, conf: true, def: 100 });
   // Siemens 3VA1 y Legrand DPX3
   const S1 = { 20: '20', 25: '25', 32: '32', 40: '40', 50: '50', 63: '63', 80: '80', 100: '10', 125: '12', 160: '16' };
   for (const p of [3, 4]) { cm({ id: `va1s_${p}`, marca: 'Siemens SENTRON', serie: '3VA1 160', kA: 36, p, In: Object.keys(S1).map(Number), cod: v => `3VA11${S1[v]}-4EF${p}6-0AA0`, ir: IR, paso: 25.4, w: 25.4 * p, h: 130, d: 70, conf: true, def: 100 }); cm({ id: `va1n_${p}`, marca: 'Siemens SENTRON', serie: '3VA1 160 N', kA: 25, p, In: Object.keys(S1).map(Number), cod: v => `3VA11${S1[v]}-3EF${p}2-0AA0`, paso: 25.4, w: 25.4 * p, h: 130, d: 70, conf: true, def: 100 }); }
-  for (const p of [3, 4]) { cm({ id: `dpx160_${p}`, marca: 'Legrand', serie: 'DPX³ 160', kA: 16, p, In: [16, 25, 40, 63, 80, 100, 125, 160], ir: [0.8, 0.9, 1], paso: 27, w: 27 * p, h: 115, d: 74 }); cm({ id: `dpx250_${p}`, marca: 'Legrand', serie: 'DPX³ 250', kA: 25, p, In: [100, 160, 200, 250], ir: [0.8, 0.9, 1], w: 35 * p, h: 165, d: 74 }); }
+  for (const p of [3, 4]) { cm({ id: `dpx160_${p}`, marca: 'Legrand', serie: 'DPX³ 160', kA: 16, p, In: [16, 25, 40, 63, 80, 100, 125, 160], cod: (_, i) => '4 200 ' + (p === 3 ? '0' : '1') + i, ir: [0.8, 0.9, 1], paso: 27, w: p === 3 ? 80 : 110, h: 130, d: 97, conf: true }); cm({ id: `dpx250_${p}`, marca: 'Legrand', serie: 'DPX³ 250', kA: 25, p, In: [100, 160, 200, 250], cod: (_, i) => '4 202 ' + (p === 3 ? '0' : '1') + [5, 7, 8, 9][i], ir: [0.8, 0.9, 1], w: 35 * p, h: 165, d: 100, conf: true }); }
 
   /* ---------- Fuentes ---------- */
   const fte = ({ code, marca, serie, A, tri, w, h, d, ...o }) => add({ id: idDe(code), cat: 'Fuentes', kind: 'psu', gen: true, auto: true, sym: 'fuente', prefix: 'PS', name: `Fuente ${serie} 24 VDC ${nn(A)} A${tri ? ' trifásica' : ''}`, desc: `Fuente 24 VDC ${nn(A)} A, entrada ${tri ? 'trifásica' : 'monofásica'}`, brand: marca, code, amp: A, w, h, d, conf: true, top: ['+', '-'], bot: tri ? ['L1', 'L2', 'L3', 'PE'] : ['L', 'N', 'PE'], bridge: [], links: [], emit: { '+': '+24', '-': '0V' }, sup: tri ? TRI : MONO, pe: ['PE'], power: true, ...o });
@@ -88,7 +102,7 @@ export function familias(add, { odd, pares, seq }) {
   for (const [m, t, w = 22] of [['IB16F', 'DI16'], ['IB6F-3W', 'DI6'], ['OB16F', 'DO16'], ['OB8', 'DO8'], ['IA16', 'DI16'], ['OA16', 'DO16'], ['OW4I', 'RO4'], ['OX4I', 'RO4'], ['OW16', 'RO16'], ['IF8', 'AI8'], ['IY4', 'AI4'], ['OF4', 'AO4'], ['OF8', 'AO8'], ['IB32', 'DI32', 36], ['OB32', 'DO32', 36], ['IB8S', 'FDI8'], ['OBV8S', 'FDO8']]) es(AB, 'Compact 5000', '5069-' + m, '5069-' + m, t, w, 144.6, 105.4, { ...A5, conf: true, ...(/A16$/.test(m) ? { desc: `Módulo de ${dice(t)} 120/240 VAC` } : {}) });
   mod(AB, '5069-SERIAL', 'Módulo serial 5069-SERIAL', 'Módulo de 2 canales RS-232/422/485', 22, 144.6, 105.4, { ...A5, conf: true, ...parte(['TX+', 'TX-', 'RX+', 'RX-']) });
   mod(AB, '5069-HSC2XOB4', 'Contador rápido 5069-HSC2XOB4', 'Contador de alta velocidad de 2 canales con 4 salidas', 22, 144.6, 105.4, { ...A5, conf: true, ...parte(['A0', 'B0', 'Z0', 'A1', 'B1', 'Z1', 'DO0', 'DO1', 'DO2', 'DO3']) });
-  for (const [m, t, w = 35] of [['IQ32', 'DI32'], ['OB32', 'DO32'], ['OW8I', 'RO8'], ['OW16', 'RO16'], ['IF4', 'AI4'], ['IF8', 'AI8'], ['OF4', 'AO4'], ['IT6', 'TC6'], ['IR6', 'RTD6'], ['IQ6XOW4', 'DI6 RO4']]) es(AB, 'Compact I/O', '1769-' + m, '1769-' + m, t, w, 118, 87, A5);
+  for (const [m, t, w = 35] of [['IQ32', 'DI32', 52.5], ['OB32', 'DO32', 52.5], ['OW8I', 'RO8'], ['OW16', 'RO16', 52.5], ['IF4', 'AI4'], ['IF8', 'AI8', 52.5], ['OF4', 'AO4'], ['IT6', 'TC6'], ['IR6', 'RTD6'], ['IQ6XOW4', 'DI6 RO4']]) es(AB, 'Compact I/O', '1769-' + m, '1769-' + m, t, w, 118, 87, A5);
   fte({ code: '1769-PA4', marca: AB, serie: 'Compact I/O 1769-PA4', A: 2, w: 70, h: 118, d: 87, cuerpo: AG, conf: false }); fte({ code: '1769-PB4', marca: AB, serie: 'Compact I/O 1769-PB4', A: 2, w: 70, h: 118, d: 87, cuerpo: AG, conf: false, desc: 'Fuente de bus Compact I/O, entrada 24 VDC', bot: ['24V', '0V', 'PE'], sup: V24, emit: {} });
   mod(AB, '1734-AENTR', 'Adaptador POINT I/O 1734-AENTR', 'Adaptador EtherNet/IP de 2 puertos para E/S 1734', 73, 76.2, 133.4, { ...A5, prefix: 'BK', rj: 2, conf: true, top: ['24V', '0V'], sup: V24 });
   for (const [m, t, w = 12] of [['IB8', 'DI8'], ['IB4', 'DI4'], ['OB8E', 'DO8'], ['OB4E', 'DO4'], ['OW4', 'RO4'], ['IE4C', 'AI4'], ['IE8C', 'AI8'], ['OE4C', 'AO4'], ['IT2I', 'TC2'], ['IR2', 'RTD2'], ['IB8S', 'FDI8', 24], ['OB8S', 'FDO8', 24]]) es(AB, 'POINT I/O', '1734-' + m, '1734-' + m, t, w, 77, 75.5, { ...A5, conf: true });
@@ -138,5 +152,5 @@ export function familias(add, { odd, pares, seq }) {
   for (const [m, c, rj, o] of [['2008', '2702881', 8, {}], ['2208', '2702882', 8, {}], ['2304-2GC-2SFP', '2702981', 6, { fo: 2, sfp: true }]]) sw(PX, c, 'FL NAT ' + m, rj, 45, 130, 115, { ...o, adm: 1, prefix: 'RT', name: `Router NAT FL NAT ${m}`, conf: true });
   sw(PX, '1084159', 'FL SWITCH 1004N-FX', 4, 22.5, 117, 84, { fo: 1, conf: true }); sw(PX, '1085177', 'FL SWITCH 1004N-SFX', 4, 22.5, 117, 84, { fo: 1, sfp: true, conf: true });
   for (const [c, rj, w, o] of [['852-111', 5, 23.4, {}], ['852-1111', 5, 23.4, { giga: 1 }], ['852-112', 8, 23.4, {}]]) sw(WG, c, 'WAGO ' + c, rj, w, 109.2, 73.8, { ...o, conf: true, cuerpo: WC });
-  for (const [c, a, rj, w] of [['6GK5005-0BA00-1AB2', 'XB005', 5, 45], ['6GK5108-0BA00-2AC2', 'X108', 8, 60], ['6GK5208-0BA00-2AB2', 'XB208', 8, 60], ['6GK5216-0BA00-2AB2', 'XB216', 16, 85]]) sw(SI, c, 'SCALANCE ' + a, rj, w, 100, 87, { cuerpo: S7, adm: /20|21/.test(a) ? 1 : 0 });
+  for (const [c, a, rj, w] of [['6GK5005-0BA00-1AB2', 'XB005', 5, 45], ['6GK5108-0BA00-2AC2', 'XC108', 8, 60], ['6GK5208-0BA00-2AB2', 'XB208', 8, 60], ['6GK5216-0BA00-2AB2', 'XB216', 16, 85]]) sw(SI, c, 'SCALANCE ' + a, rj, w, 100, 87, { cuerpo: S7, adm: /20|21/.test(a) ? 1 : 0 });
 }
