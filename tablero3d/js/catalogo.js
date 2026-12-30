@@ -3,6 +3,7 @@
 import { equipos } from './equipos.js';
 import { familias } from './familias.js';
 import { proteccion, iid } from './proteccion.js';
+import { phoenix } from './phoenix.js';
 
 export const CATS = ['Protección', 'Caja moldeada', 'Bornes y distribución', 'Fuentes', 'Relés y contactores', 'PLC y módulos E/S', 'Switches y red', 'Control y red', 'Variadores', 'Servicios y puerta', 'Equipos en terreno', 'Estructura', 'Mis componentes'];
 
@@ -88,7 +89,7 @@ box({ id: 'plc', prefix: 'PLC', name: 'PLC S7-1200 CPU 1214C DC/DC/DC', desc: 'P
 box({ id: 'io16', prefix: 'IO', name: 'Módulo E/S 16DI / 16DO', desc: 'Módulo de entradas y salidas digitales 24 VDC', w: 104, h: 115, d: 49, plc: true, top: ['24V', '0V', ...seq(16, i => `DO${i + 1}`)], bot: ['24V ', '0V ', ...seq(16, i => `DI${i + 1}`)], bridge: [['24V', '24V '], ['0V', '0V ']], sup: { '24V': '+24', '0V': '0V' } });
 box({ id: 'gwasi', prefix: 'GW', name: 'Gateway ASi con monitor', desc: 'Gateway ASi-5/ASi-3 con seguridad', brand: 'Bihl+Wiedemann', code: 'BWU3866', w: 109, h: 120, d: 106, conf: true, top: ['24V', '0V', 'PE', 'LAN'], bot: ['ASi1+', 'ASi1-', 'ASi2+', 'ASi2-', '1.14', '2.14'], sup: { '24V': '+24', '0V': '0V' }, pe: ['PE'] });
 box({ id: 'sw8', kind: 'switch', prefix: 'SW', name: 'Switch FL SWITCH 2008, 8 puertos', desc: 'Switch industrial administrable 8xRJ45', brand: 'Phoenix Contact', code: '2702324', w: 45, h: 130, d: 119, conf: true, ports: 8, top: ['24V', '0V', 'PE'], bot: [], sup: { '24V': '+24', '0V': '0V' } });
-box({ id: 'sw16', kind: 'switch', prefix: 'SW', name: 'Switch Ethernet 16 puertos', desc: 'FL SWITCH 1016N', brand: 'Phoenix Contact', code: '1085255', w: 60, h: 117, d: 92, ports: 16, top: ['24V', '0V', 'PE'], bot: [], sup: { '24V': '+24', '0V': '0V' } });
+box({ id: 'sw16', kind: 'switch', prefix: 'SW', name: 'Switch Ethernet 16 puertos', desc: 'FL SWITCH 1016N', brand: 'Phoenix Contact', code: '1085255', w: 40, h: 140.4, d: 92, conf: true, ports: 16, top: ['24V', '0V', 'PE'], bot: [], sup: { '24V': '+24', '0V': '0V' } });
 
 /* ---------- Variadores ---------- */
 const vdf = o => add({ cat: 'Variadores', kind: 'vdf', sym: 'caja', mount: 'plate', prefix: 'VDF', top: ['L1', 'L2', 'L3', 'PE'], bot: ['U', 'V', 'W', 'PE ', 'STO', '24V', 'COM', 'DI1', 'DI2'], bridge: [['PE', 'PE ']], sup: { L1: 'L', L2: 'L', L3: 'L' }, pe: ['PE'], load: ['U', 'V', 'W'], ...o });
@@ -119,7 +120,7 @@ cam({ id: 'torre', sym: 'caja', prefix: 'TS', name: 'Torreta 3 colores + bocina'
 add({ id: 'riel', cat: 'Estructura', kind: 'riel', estr: 'rail', name: 'Riel DIN 35x7,5', desc: 'Riel simétrico ranurado', w: 300, h: 35, d: 7.5 });
 for (const [w, h] of [[25, 60], [40, 60], [40, 80], [60, 80], [80, 80]]) add({ id: `can${w}x${h}`, cat: 'Estructura', kind: 'canaleta', estr: 'duct', name: `Canaleta ranurada ${w}x${h}`, desc: `Canaleta PVC gris ${w} mm de ancho, ${h} mm de alto`, w: 300, h: w, d: h, cw: w, ch: h });
 
-equipos(add, { odd, pares, seq }); familias(add, { odd, pares, seq }); proteccion(add, { odd, pares, seq });
+equipos(add, { odd, pares, seq }); familias(add, { odd, pares, seq }); proteccion(add, { odd, pares, seq }); phoenix(add, { odd, pares, seq });
 for (const c of L) if (c.kind === 'cm') c.cat = 'Caja moldeada'; else if (c.cat === 'Control y red') { if (c.red || c.kind === 'switch' || ['SW', 'RT'].includes(c.prefix)) c.cat = 'Switches y red'; else if (c.plc || ['PLC', 'BK', 'SPLC'].includes(c.prefix)) c.cat = 'PLC y módulos E/S'; }
 export const BASE = L;
 

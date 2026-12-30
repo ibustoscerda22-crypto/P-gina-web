@@ -17,8 +17,8 @@ export function localTerms(c) {
   const out = [];
   const pon = (id, x, y, z, s, v) => out.push({ id, x, y, z, s, v }); // v = por dónde sale el cable del borne
   if (c.kind === 'ptfix') { // va vertical: dos columnas de 9 y la entrada de 6 mm² arriba
-    pon('a', -7, 23.4, c.d, 1, [-1, 8, 6]);
-    for (const [ls, k] of [[c.top.slice(1), -1], [c.bot, 1]]) ls.forEach((id, i) => { const n = 8 - i; pon(id, k * 7, 16.6 - i * 4.9, c.d, -1, [k * (1.4 + n * .62), -4, 5 + n * 2.2]); }); // solo la alimentación entra por arriba; el resto baja por delante, escalonado
+    const e = Math.min(1, c.w / 28.6); pon('a', -7 * e, 23.4, c.d, 1, [-1, 8, 6]);
+    for (const [ls, k] of [[c.top.slice(1), -1], [c.bot, 1]]) ls.forEach((id, i) => { const n = 8 - i; pon(id, k * 7 * e, 16.6 - i * 4.9, c.d, -1, [k * (1.4 + n * .62), -4, 5 + n * 2.2]); }); // solo la alimentación entra por arriba; el resto baja por delante, escalonado
     memoT.set(key, out); return out;
   }
   if (c.kind === 'sec' && !c.propio) { // polos cada 18 mm; en 3P queda ciego el primero. El cable entra por la cara de arriba o de abajo
@@ -248,7 +248,7 @@ export function hacerEspacio(P, cat, x, y, c, nid, m = 25) {
   return [];
 }
 /* lo que va a terreno sale por bornes: cables que unen un equipo de terreno con uno del tablero sin pasar por una bornera */
-const SALIDA = ['borne', 'fusb', 'acom', 'barra'];
+const SALIDA = ['borne', 'bpiso', 'fusb', 'acom', 'barra'];
 export function sinBornera(P, cat) {
   const m = new Map(P.items.map(i => [i.id, i])), q = k => cat.get(m.get(unK(k)[0])?.ref);
   return P.wires.filter(w => { const a = q(w.a), b = q(w.b); return a && b && (a.mount === 'field') !== (b.mount === 'field') && !SALIDA.includes((a.mount === 'field' ? b : a).kind); });
