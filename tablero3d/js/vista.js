@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { manilla, modelo, riel, canaleta, gabinete, puerta, conductor, terminal, marca, mat } from './modelos.js';
-import { itemPos, termPos, unK, K, FIELDY } from './electrico.js';
+import { itemPos, termPos, unK, K, FIELDY, puentes } from './electrico.js';
 import { enPuerta, FER, OD } from './catalogo.js';
 
 const V3 = THREE.Vector3;
@@ -33,6 +33,10 @@ export class Vista {
     if (o.puerta !== 'retirada') { const p = puerta(P.enc, o.puerta); p.position.z = d - 9; G.add(p); }
     const oculto = c => c.mount === 'door' && o.puerta === 'retirada' || c.mount !== 'door' && c.mount !== 'field' && o.puerta === 'cerrada'; this.hayCampo = false;
     for (const it of P.items) { const c = cat.get(it.ref); if (!c) continue; if (c.mount === 'field') this.hayCampo = true; if (enPuerta(c, it.o) && o.puerta !== 'retirada') { const g = manilla(c, it, o.puerta === 'cerrada' ? 0 : d - c.d - 10), p = itemPos(P, it, c); g.position.set(p.x, p.y, d - 2); G.add(g); } if (oculto(c)) continue; const g = modelo(c, it, o.mallas), p = itemPos(P, it, c); g.position.set(p.x, p.y, p.z); G.add(g); this.items.set(it.id, g); for (const t of [...c.top, ...c.bot]) { const q = termPos(P, it, c, t); if (q) this.terms.push({ k: K(it.id, t), v: new V3(q.x, q.y, q.z + 2) }); } }
+    for (const { a, b, t } of puentes(P, cat)) { // barra del puente, apoyada en el frente de los dos equipos
+      const c = cat.get(a.ref), ga = this.items.get(a.id), gb = this.items.get(b.id); if (!ga || !gb) continue; const p = termPos(P, a, c, t), q = termPos(P, b, c, t), n = c.pte.indexOf(t), y = p.y - p.s * (c.dosfilas ? 9 + (n >> 1) * 9 : 9), R = this.ray; ga.updateMatrixWorld(true);
+      R.set(new V3(p.x, y, 900), new V3(0, 0, -1)); const z = R.intersectObject(ga, true)[0]?.point.z ?? p.z, pot = A.netOf(K(a.id, t))?.pot, col = { '+24': '#d2232a', '0V': '#1f5fd0' }[pot] || '#8f959e', m = new THREE.Mesh(new THREE.BoxGeometry(Math.abs(p.x - q.x) + 3.4, 3.2, 3), new THREE.MeshStandardMaterial({ color: col, roughness: .55 })); m.position.set((p.x + q.x) / 2, y, z + 1.2); m.castShadow = true; m.userData.eti = true; m.userData.item = a.id; G.add(m);
+    }
     if (o.cables) for (const wr of P.wires) {
       const rt = R.rutas.get(wr.id), ia = A.byId.get(unK(wr.a)[0]), ib = A.byId.get(unK(wr.b)[0]); if (!rt || !ia || !ib) continue; if (oculto(cat.get(ia.ref)) || oculto(cat.get(ib.ref))) continue;
       const od = OD[wr.mm] || 3; G.add(conductor(wr, rt, od, wr.color, sel.t === 'wire' && sel.id === wr.id)); const f = FER[wr.mm] || ['', '#999', 8], n = rt.pts.length;

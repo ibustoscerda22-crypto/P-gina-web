@@ -1,6 +1,6 @@
 // Listas de materiales, cables y punteras; lectura de BOM externos. Sin DOM.
 import { BASE, FER, TERMINALES, POTNOM, codigo, rating } from './catalogo.js';
-import { unK, nomItem } from './electrico.js';
+import { unK, nomItem, puentes, tiraPuente } from './electrico.js';
 
 const mmTxt = m => String(m).replace('.', ',');
 export function materiales(P, cat, A, R) {
@@ -9,7 +9,9 @@ export function materiales(P, cat, A, R) {
   for (const it of P.items) { const c = cat.get(it.ref); if (!c) continue; const r = rating(c, it.o), cod = it.cod || codigo(c, it.o); const color = it.o?.color ? ` ${it.o.color}` : ''; put(c.id + r + color + cod, { sec: c.cat, desc: `${c.desc}${r && !['psu'].includes(c.kind) ? ' ' + r : ''}${color}`, marca: c.brand, cod, un: 'un', tag: nomItem(it) }, 1); }
   for (const r of P.rails) put('riel', { sec: 'Estructura', desc: 'Riel DIN 35x7,5 mm', marca: '', cod: '', un: 'm' }, r.len / 1000);
   for (const d of P.ducts) put(`c${d.w}x${d.h}`, { sec: 'Estructura', desc: `Canaleta ranurada ${d.w}x${d.h} mm con tapa`, marca: '', cod: '', un: 'm' }, d.len / 1000);
-  for (const it of P.items) if (it.pte) { const c = cat.get(it.ref); put('pte', { sec: 'Bornes y distribución', desc: 'Puente enchufable 2 polos', marca: c.brand, cod: c.puente || '', un: 'un' }, 1); }
+  for (const it of P.items) if (it.pte) { const c = cat.get(it.ref); put('pte' + (c.puente || ''), { sec: 'Bornes y distribución', desc: 'Puente enchufable 2 polos', marca: c.brand, cod: c.puente || '', un: 'un' }, 1); }
+  { const ya = new Set(), mm = new Map(); for (const { a, t } of puentes(P, cat)) { if (ya.has(a.id + t)) continue; const l = tiraPuente(P, cat, a, t), c = cat.get(a.ref); l.forEach(i => ya.add(i.id + t)); let n = l.length; if (c.puenteM) { mm.set(c, (mm.get(c) || 0) + n * c.w); continue; } while (n > 1) { const k = Math.min(10, n), cod = c.puenteN ? `${c.puenteN}${String(k).padStart(2, '0')}` : ''; put(`pt${c.id}${k}`, { sec: 'Bornes y distribución', desc: `Puente enchufable ${k} polos para ${c.name.toLowerCase()}`, marca: c.brand.split(' PLC')[0], cod, un: 'un' }, 1); n -= k - 1; } }
+    for (const [c, l] of mm) put('ptm' + c.id, { sec: 'Bornes y distribución', desc: `Puente enchufable continuo 500 mm, se corta a medida (${Math.ceil(l)} mm en uso)`, marca: c.brand.split(' PLC')[0], cod: c.puenteM, un: 'un' }, Math.ceil(l / 500)); }
   for (const w of P.wires) put(`w${w.mm}${w.color}`, { sec: 'Conductores', desc: `Conductor flexible ${mmTxt(w.mm)} mm² ${w.color}`, marca: '', cod: '', un: 'm' }, (R.rutas.get(w.id)?.largo || 0) / 1000);
   for (const f of punteras(P)) put('f' + f.tipo + f.mm, { sec: 'Terminales', desc: f.desc, marca: '', cod: '', un: 'un' }, f.cant);
   const orden = ['Gabinete', 'Estructura']; return [...g.values()].map(x => ({ ...x, cant: x.un === 'm' ? Math.ceil(x.cant * 10) / 10 : x.cant })).sort((a, b) => (orden.indexOf(b.sec) - orden.indexOf(a.sec)) || (a.sec > b.sec ? 1 : a.sec < b.sec ? -1 : a.desc > b.desc ? 1 : -1));

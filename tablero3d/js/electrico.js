@@ -18,7 +18,7 @@ export function localTerms(c) {
   const pon = (id, x, y, z, s, v) => out.push({ id, x, y, z, s, v }); // v = por dónde sale el cable del borne
   if (c.kind === 'ptfix') { // va vertical: dos columnas de 9 y la entrada de 6 mm² arriba
     pon('a', -7, 23.4, c.d, 1, [-1, 8, 6]);
-    for (const [ls, k] of [[c.top.slice(1), -1], [c.bot, 1]]) ls.forEach((id, i) => { const y = 16.6 - i * 4.9, s = i < 5 ? 1 : -1, n = s > 0 ? i : 8 - i; pon(id, k * 7, y, c.d, s, [k * (2 + n * 2.1), s * 4, 6 + n * .8]); });
+    for (const [ls, k] of [[c.top.slice(1), -1], [c.bot, 1]]) ls.forEach((id, i) => { const n = 8 - i; pon(id, k * 7, 16.6 - i * 4.9, c.d, -1, [k * (1.4 + n * .62), -4, 5 + n * 2.2]); }); // solo la alimentación entra por arriba; el resto baja por delante, escalonado
     memoT.set(key, out); return out;
   }
   if (c.kind === 'sec' && !c.propio) { // polos cada 18 mm; en 3P queda ciego el primero. El cable entra por la cara de arriba o de abajo
@@ -60,6 +60,19 @@ export const K = (i, t) => i + '|' + t;
 export const unK = k => { const j = k.indexOf('|'); return [k.slice(0, j), k.slice(j + 1)]; };
 export const nomItem = it => it.pos ? `${it.tag}:${it.pos}` : it.tag;
 
+/* ---------- puentes enchufables ---------- */
+/* it.pts = { borne: id del equipo vecino }. Une el mismo borne de portafusibles o relés iguales puestos lado a lado. */
+export const puentes = (P, cat) => { const m = new Map(P.items.map(i => [i.id, i])), l = []; for (const a of P.items) for (const [t, id] of Object.entries(a.pts || {})) { const b = m.get(id), c = cat.get(a.ref); if (b && b !== a && b.ref === a.ref && c?.pte?.includes(t)) l.push({ a, b, t }); } return l; };
+export const juntos = (cat, a, b) => a.rail === b.rail && Math.abs(Math.abs(a.x - b.x) - cat.get(a.ref).w) < 1.5;
+export function filaDePuente(P, cat, it) { // equipos iguales que están pegados a este, en orden
+  const l = P.items.filter(i => i.ref === it.ref && i.rail === it.rail).sort((a, b) => a.x - b.x); let i = l.indexOf(it), j = i; while (i > 0 && juntos(cat, l[i - 1], l[i])) i--; while (j < l.length - 1 && juntos(cat, l[j], l[j + 1])) j++; return l.slice(i, j + 1);
+}
+export function tiraPuente(P, cat, it, t) { // todos los que comparten el puente en ese borne
+  const l = puentes(P, cat).filter(q => q.t === t), v = new Set([it]); let n = 0; while (n !== v.size) { n = v.size; for (const q of l) if (v.has(q.a) || v.has(q.b)) { v.add(q.a); v.add(q.b); } } return [...v].sort((a, b) => a.x - b.x);
+}
+export function ponerPuente(l, t, si) { l.forEach((i, n) => { const p = { ...i.pts }; delete p[t]; if (si && n) p[t] = l[n - 1].id; if (Object.keys(p).length) i.pts = p; else delete i.pts; }); }
+export function soltarPuentes(P, ids) { for (const i of P.items) for (const [t, id] of Object.entries(i.pts || {})) if (ids.has(id)) { delete i.pts[t]; if (!Object.keys(i.pts).length) delete i.pts; } }
+
 /* ---------- redes ---------- */
 export function analizar(P, cat) {
   const par = new Map(), find = k => { let r = k; while (par.get(r) !== r) r = par.get(r); while (par.get(k) !== r) { const n = par.get(k); par.set(k, r); k = n; } return r; };
@@ -69,6 +82,7 @@ export function analizar(P, cat) {
   for (const it of items) for (const t of [...C(it).top, ...C(it).bot]) par.set(K(it.id, t), K(it.id, t));
   for (const it of items) for (const g of C(it).bridge || []) for (let i = 1; i < g.length; i++) uni(K(it.id, g[0]), K(it.id, g[i]));
   for (const it of items) if (it.pte && byId.get(it.pte)) uni(K(it.id, 'a'), K(it.pte, 'a'));
+  for (const { a, b, t } of puentes(P, cat)) uni(K(a.id, t), K(b.id, t));
   for (const w of P.wires) uni(w.a, w.b);
   const nets = new Map(), netOf = k => par.has(k) ? nets.get(find(k)) : null;
   for (const k of par.keys()) { const r = find(k); if (!nets.has(r)) nets.set(r, { id: r, keys: [], wires: [], pot: null, label: '', prot: null, from: null, items: new Set() }); const n = nets.get(r); n.keys.push(k); n.items.add(unK(k)[0]); }
@@ -268,7 +282,7 @@ export function porBornera(P, cat, nid, solo) {
 }
 /* reemplaza un equipo por otro en el mismo lugar y conserva sus cables: pasan al borne del mismo nombre o al de la misma posición */
 export function cambiarEquipo(P, cat, it, ref, nid, o = {}) {
-  const a = cat.get(it.ref), c = cat.get(ref), n = { ...it, ref, o: { ...(c.def || {}), ...o } }, val = c.opts?.In, In = o.In ?? it.o?.In; delete n.cod; delete n.rail; delete n.y;
+  const a = cat.get(it.ref), c = cat.get(ref), n = { ...it, ref, o: { ...(c.def || {}), ...o } }, val = c.opts?.In, In = o.In ?? it.o?.In; delete n.cod; delete n.rail; delete n.y; delete n.pts; soltarPuentes(P, new Set([it.id]));
   if (val && In) n.o.In = val.find(v => v >= +In) ?? val[val.length - 1];
   if (c.prefix !== a.prefix) n.tag = nuevoTag({ items: P.items.filter(i => i !== it) }, cat, c);
   const r = P.rails.find(r => r.id === it.rail), M = c.mount === 'din' ? 0 : 10;
@@ -321,6 +335,7 @@ export function revisar(P, cat, A, R) {
   for (const [k, n] of hilos) if (n > 2) e(1, `${nom(unK(k)[0])}:${unK(k)[1].trim()} tiene ${n} conductores en un mismo borne; agrega un borne o un distribuidor.`, { t: 'item', id: unK(k)[0] });
   const usadas = new Map(); for (const n of A.nets) if (n.wires.length && n.label && n.pot !== 'PE') usadas.set(n.label, [...(usadas.get(n.label) || []), n]);
   for (const [t, l] of usadas) if (l.length > 1 && l.some(n => n.wires.some(w => w.num))) e(1, `La marca ${t} se repite en ${l.length} puntos que no están unidos: ${l.slice(0, 3).map(n => { const [i, b] = unK(n.wires[0].a); return `${nom(i)}:${b.trim()}`; }).join(', ')}.`, { t: 'wire', id: l[1].wires[0].id });
+  for (const { a, b, t } of puentes(P, cat)) if (!juntos(cat, a, b)) e(1, `El puente del borne ${t} une ${nomItem(b)} con ${nomItem(a)}, que ya no están pegados. Júntalos o quita el puente.`, { t: 'item', id: a.id });
   // diferenciales según los pliegos RIC de la SEC
   for (const d of A.items) if (A.C(d).pol === 'sec') { const p = primeras(d), I = +d.o?.In; if (p.length === 1 && corriente(A.C(p[0]), p[0].o) > I) e(1, `${nomItem(d)} es de ${I} A y ${nomItem(p[0])}, que lo sigue, es de ${corriente(A.C(p[0]), p[0].o)} A.`, { t: 'item', id: d.id }); }
   // motores y equipos de terreno que quedaron cableados pero sin llegar a ninguna fase ni a un variador

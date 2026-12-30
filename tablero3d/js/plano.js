@@ -1,7 +1,7 @@
 // Plano eléctrico automático en A3 horizontal (mm, y hacia abajo). Genera primitivas y las exporta a SVG, DXF y PDF.
 import { dibujarRotulo, valores } from './rotulo.js';
 import { COL, POTNOM, POTCOL, TERMINALES, FER, rating, codigo, enPuerta } from './catalogo.js';
-import { K, unK, nomItem, itemPos, FIELDY } from './electrico.js';
+import { K, unK, nomItem, itemPos, FIELDY, puentes, tiraPuente } from './electrico.js';
 import { materiales, listaCables, punteras } from './bom.js';
 
 export const W = 420, H = 297;
@@ -59,7 +59,8 @@ function cableado(P, cat, A) {
   U.forEach(u => u.cols.forEach((q, i) => { if (q.u) donde.set(q.u, { u, i, up: true }); if (q.d) donde.set(q.d, { u, i, up: false }); }));
   const alBorne = new Map(); for (const w of P.wires) for (const [k, o] of [[w.a, w.b], [w.b, w.a]]) { if (!alBorne.has(k)) alBorne.set(k, []); alBorne.get(k).push({ w, o }); }
   const dir = new Set(), puesto = new Set(), cadenas = [], STUB = 40, HUECO = 30;
-  const nRef = (u, up) => u.cols.some(q => (alBorne.get(up ? q.u : q.d) || []).some(x => !dir.has(x.w.id)));
+  const pts = new Map(); for (const { a, t } of puentes(P, cat)) for (const i of tiraPuente(P, cat, a, t)) if (!pts.has(K(i.id, t))) { const l = tiraPuente(P, cat, a, t); pts.set(K(i.id, t), `Puente ${nomItem(l[0])} a ${nomItem(l.at(-1))}`); }
+  const nRef = (u, up) => u.cols.some(q => pts.has(up ? q.u : q.d) || (alBorne.get(up ? q.u : q.d) || []).some(x => !dir.has(x.w.id)));
   const enlaces = (p, h) => p.cols.flatMap((q, i) => (alBorne.get(q.d) || []).filter(x => { const t = donde.get(x.o); return t && t.u === h && t.up; }).map(x => ({ w: x.w, i, j: donde.get(x.o).i })));
   for (const cl of [true, false]) for (const u of U) {
     if (puesto.has(u) || u.ac !== cl) continue; const cad = [{ u, dx: 0 }]; puesto.add(u); let alto = u.h, p = cad[0];
@@ -81,7 +82,7 @@ function cableado(P, cat, A) {
     else if (F.y + y > Y1 - 2) nuevo(ch.ac);
     ch.cad.forEach((q, i) => { q.u.x = F.x + q.dx - mn; q.u.y = F.y + q.y; q.u.f = F; F.us.push(q.u); }); F.x += an; F.alto = Math.max(F.alto, y);
   }
-  return { folios, donde, alBorne, dir, U };
+  return { folios, donde, alBorne, dir, U, pts };
 }
 
 export function simbolo(h, u, solo) {
@@ -124,7 +125,7 @@ function dibujarFolio(h, F, D, A, numF) {
   for (const u of F.us) {
     simbolo(h, u);
     u.cols.forEach((q, i) => { for (const up of [true, false]) {
-      const k = up ? q.u : q.d; if (!k) continue; const x = u.x + PIT * (i + .5), y = up ? u.y : u.y + u.h, s = up ? -1 : 1, L = (D.alBorne.get(k) || []); if (!L.length) continue; const net = A.netOf(k);
+      const k = up ? q.u : q.d; if (!k) continue; const x = u.x + PIT * (i + .5), y = up ? u.y : u.y + u.h, s = up ? -1 : 1, L = (D.alBorne.get(k) || []), pt = D.pts.get(k); if (pt) { h.l(x - 1.6, y + s * 1, x + 1.6, y + s * 1, .7); h.t(x + (L.length ? 4.6 : -1), y + (up ? -2.5 : 2.5 + pt.length * 1.05), pt, 1.8, { rot: -90 }); } if (!L.length) continue; const net = A.netOf(k);
       let r = 0; h.c(x, y, .5, .2, '#000');
       for (const { w, o } of L) {
         const c = COL[w.color] === COL.blanco ? '#8a8a84' : COL[w.color], esp = `${net.label}  ${mmT(w.mm)} ${ABR[w.color] || ''}`;

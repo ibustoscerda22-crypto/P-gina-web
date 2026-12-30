@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { BASE, codigo, corriente, enPuerta, rating } from '../js/catalogo.js';
-import { analizar, rutear, revisar, K, encajar, marcar, marcasSerie, localTerms, seccionPara, estorban, hacerEspacio, cambiarEquipo } from '../js/electrico.js';
+import { analizar, rutear, revisar, K, encajar, marcar, marcasSerie, localTerms, seccionPara, estorban, hacerEspacio, cambiarEquipo, filaDePuente, ponerPuente, soltarPuentes } from '../js/electrico.js';
 import { ejemplo, vacio } from '../js/ejemplo.js';
 import { materiales, listaCables, punteras, clasificar, leerBOM, listaMarcas } from '../js/bom.js';
 const cat = new Map(BASE.map(c => [c.id, c]));
@@ -98,9 +98,18 @@ console.log('OK');
   const prueba = P => {
     const A = analizar(P, cat), q = aCompact(P, cat, A, plano(P, cat, A, rutear(P, cat), '01-01-2026', null), { simbolos: S, fecha: '01-01-2026' }); assert.deepEqual([q.sin, q.equipos], [[], []]); assert(!/NaN|undefined/.test(q.xml));
     const ids = [...q.xml.matchAll(/<terminal id="(\d+)"/g)].map(m => m[1]), set = new Set(ids); assert.equal(set.size, ids.length); for (const m of q.xml.matchAll(/<conductor terminal1="(\d+)" terminal2="(\d+)"/g)) assert(set.has(m[1]) && set.has(m[2]));
-    const en = new Map([...q.xml.matchAll(/<element type="[^"]*(?:va|viene)\.elmt" uuid="([^"]+)"[\s\S]*?<\/element>/g)].map(m => [m[1], /link_uuid uuid="([^"]+)"/.exec(m[0])?.[1]])); assert(en.size > 40); for (const [a, b] of en) assert.equal(en.get(b), a);
+    const en = new Map([...q.xml.matchAll(/<element type="[^"]*(?:va|viene)\.elmt" uuid="([^"]+)"[\s\S]*?<\/element>/g)].map(m => [m[1], /link_uuid uuid="([^"]+)"/.exec(m[0])?.[1]])); assert(en.size > 40); for (const [a, b] of en) if (b) assert.equal(en.get(b), a); // sin pareja: punto disponible
+    assert.equal([...en.values()].filter(b => !b).length, (q.xml.match(/text="DISPONIBLE"/g) || []).length - (q.xml.match(/rotation="270"[^>]*text="DISPONIBLE"/g) || []).length);
     return q;
   };
+  for (const t of localTerms(cat.get('ptfix'))) assert.equal(t.s, t.id === 'a' ? 1 : -1); // PTFIX: alimentación por arriba, lo demás por abajo
+  { // puentes de portafusibles y relés: un solo cable alimenta la fila
+    const Z = structuredClone(P), de = r => filaDePuente(Z, cat, Z.items.find(i => i.ref === r)), fu = de('fusb'), rl = de('rele6'); assert(fu.length > 1 && rl.length > 1);
+    ponerPuente(fu, '1', true); ponerPuente(rl, 'A2', true); const en = new Set(fu.slice(1).map(i => i.id + '|1')); Z.wires = Z.wires.filter(w => !en.has(w.a) && !en.has(w.b));
+    let A2 = analizar(Z, cat); assert(fu.every(i => A2.netOf(i.id + '|1') === A2.netOf(fu[0].id + '|1') && A2.netOf(i.id + '|1').pot === '+24')); assert(!revisar(Z, cat, A2, rutear(Z, cat)).some(v => /puente/i.test(v.msg))); prueba(Z);
+    const m = materiales(Z, cat, A2, rutear(Z, cat)); assert.equal(m.find(x => /polos para borne portafusible/.test(x.desc)).cod, '2004-4' + String(fu.length).padStart(2, '0')); assert(m.some(x => x.cod === 'FBST 500-PLC'));
+    fu.at(-1).x += 30; assert(revisar(Z, cat, analizar(Z, cat), rutear(Z, cat)).some(v => /ya no están pegados/.test(v.msg))); soltarPuentes(Z, new Set([fu[0].id])); assert(!fu[1].pts); ponerPuente(rl, 'A2', false); assert(rl.every(i => !i.pts));
+  }
   assert(prueba(P).folios.includes('ALIMENTADORES')); // al borrar un contactor el motor queda sin fuerza: se avisa y el plano igual sale completo
   const Q = structuredClone(P), sk = Q.items.find(i => i.tag === 'SK-02').id; Q.items = Q.items.filter(i => i.id !== sk); Q.wires = Q.wires.filter(w => ![w.a, w.b].some(k => k.startsWith(sk + '|'))); prueba(Q); assert(!revisar(P, cat, A, R).some(v => /no recibe alimentación/.test(v.msg))); assert(revisar(Q, cat, analizar(Q, cat), rutear(Q, cat)).some(v => /M-01 no recibe alimentación/.test(v.msg)));
   const v = vacio(); aCompact(v, cat, analizar(v, cat), plano(v, cat, analizar(v, cat), rutear(v, cat), '01-01-2026', null), { simbolos: S, fecha: '01-01-2026' });
