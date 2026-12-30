@@ -247,10 +247,10 @@ function pielMarca(t, L, r) {
   for (const u of [1 / 6, .5, 5 / 6]) { x.save(); x.translate(cv.width * u, cv.height / 2); x.rotate(-Math.PI / 2); x.fillText(t, 0, 0); x.restore(); }
   const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 8; const m = new THREE.MeshStandardMaterial({ map: tx, roughness: .6 }); MA.set(k, m); return m;
 }
-export function marca(w, t, pts, od) { // pts parte en el borne; queda en el primer tramo recto con espacio después de la puntera
-  t = String(t); const r = Math.max(1.75, od * .62), L = Math.max(7, t.length * Math.min(3.4, 2 * Math.PI * r / 3 * .8) * .62 + 2); let mejor = null;
-  for (let i = 0, s = 0; i < pts.length - 1 && s < 90; i++) { const a = new THREE.Vector3(...pts[i]), b = new THREE.Vector3(...pts[i + 1]), D = a.distanceTo(b), d0 = Math.max(i ? 1.5 : 0, 9 - s), libre = D - d0; if (!mejor || libre > mejor.libre + .1 && mejor.libre < L + 1) mejor = { a, b, D, d0, libre }; s += D; }
-  if (!mejor || mejor.D < 1) return null; const { a, b, D, d0, libre } = mejor, d = b.clone().sub(a).normalize(), c = a.clone().addScaledVector(d, libre > L ? d0 + L / 2 : Math.min(D, d0 + Math.max(0, libre) / 2));
+export function marca(w, t, pts, od, letras) { // pts parte en el borne; todas las marcas quedan a la misma distancia del borne y con el mismo largo
+  t = String(t); const r = Math.max(2.1, od * .62), L = Math.min(18, Math.max(9, (letras || t.length) * 2.1 + 2)), D = 9 + L / 2; let c = null, d = null;
+  for (let i = 0, s = 0; i < pts.length - 1; i++) { const a = new THREE.Vector3(...pts[i]), b = new THREE.Vector3(...pts[i + 1]), l = a.distanceTo(b); if (l < .1) continue; d = b.clone().sub(a).normalize(); c = a.clone().addScaledVector(d, Math.min(l, D - s)); if (s + l >= D) break; s += l; }
+  if (!c) return null;
   if (Math.abs(d.x) > .3 ? d.x < 0 : d.y < 0) d.negate(); const Z = new THREE.Vector3(0, 0, 1).addScaledVector(d, -d.z); if (Z.lengthSq() < .02) Z.set(0, -1, 0).addScaledVector(d, d.y); Z.normalize(); const X = d.clone().cross(Z);
   const g = new THREE.CylinderGeometry(r, r, L, 18, 1); g.rotateY(Math.PI); const piel = pielMarca(t, +L.toFixed(1), +r.toFixed(2)), tapa = mat('#fdfdf8', { roughness: .6 }), m = new THREE.Mesh(g, [piel, tapa, tapa]); m.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, d, Z)); m.position.copy(c); m.userData.wire = w.id; return m;
 }

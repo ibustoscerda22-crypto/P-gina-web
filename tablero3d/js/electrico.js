@@ -167,11 +167,14 @@ export function rutear(P, cat) {
     return c.sort((a, b) => a.cost - b.cost)[0];
   };
   const byId = new Map(P.items.map(i => [i.id, i]));
+  // en la canaleta cada color tiene su carril, siempre en el mismo orden: así van paralelos y en grupos
+  const ORDEN = ['azul', 'negro', 'rojo', 'blanco', 'verde-amarillo', 'café', 'celeste', 'gris'], pos = c => { const i = ORDEN.indexOf(c); return i < 0 ? ORDEN.length : i; };
+  const carriles = [...new Set(P.wires.map(w => w.color))].sort((a, b) => pos(a) - pos(b) || String(a).localeCompare(String(b)));
   const out = new Map(), uso = new Map(P.ducts.map(d => [d.id, 0]));
-  P.wires.forEach((w, wi) => {
+  P.wires.forEach(w => {
     const [ia, ta] = unK(w.a), [ib, tb] = unK(w.b), A = byId.get(ia), B = byId.get(ib); if (!A || !B) return;
     const ca = cat.get(A.ref), cb = cat.get(B.ref), p = ca && termPos(P, A, ca, ta), q = cb && termPos(P, B, cb, tb); if (!p || !q) return;
-    const f1 = (wi * .618034) % 1, f2 = (wi * .381966 + .17) % 1;
+    const k = carriles.indexOf(w.color), f1 = carriles.length > 1 ? k / (carriles.length - 1) : .5;
     const sale = t => t.v ? [t.x + t.v[0], t.y + t.v[1], t.z + t.v[2]] : [t.x, t.y + t.s * 9, t.z + 2], ps = sale(p), qs = sale(q);
     const E = entrada({ ...p, x: ps[0] }), F = entrada({ ...q, x: qs[0] }); let mid = [], usados = [];
     if (E && F) {
@@ -185,7 +188,7 @@ export function rutear(P, cat) {
       }
     }
     const pts = [[p.x, p.y, p.z]];
-    const lz = d => 7 + f2 * Math.max(4, (d?.h || 60) - 18), off = d => (f1 - .5) * Math.max(0, (d?.w || 40) - 10);
+    const lz = d => 7 + .6 * Math.max(4, (d?.h || 60) - 18) + k * .35, off = d => (f1 - .5) * Math.max(0, (d?.w || 40) - 10);
     pts.push(ps);
     if (mid.length) {
       const z = lz(usados[0]), o = off(usados[0]);

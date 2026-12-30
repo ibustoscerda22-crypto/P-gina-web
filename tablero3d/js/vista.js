@@ -37,10 +37,11 @@ export class Vista {
       const c = cat.get(a.ref), ga = this.items.get(a.id), gb = this.items.get(b.id); if (!ga || !gb) continue; const p = termPos(P, a, c, t), q = termPos(P, b, c, t), n = c.pte.indexOf(t), y = p.y - p.s * (c.dosfilas ? 9 + (n >> 1) * 9 : 9), R = this.ray; ga.updateMatrixWorld(true);
       R.set(new V3(p.x, y, 900), new V3(0, 0, -1)); const z = R.intersectObject(ga, true)[0]?.point.z ?? p.z, pot = A.netOf(K(a.id, t))?.pot, col = { '+24': '#d2232a', '0V': '#1f5fd0' }[pot] || '#8f959e', m = new THREE.Mesh(new THREE.BoxGeometry(Math.abs(p.x - q.x) + 3.4, 3.2, 3), new THREE.MeshStandardMaterial({ color: col, roughness: .55 })); m.position.set((p.x + q.x) / 2, y, z + 1.2); m.castShadow = true; m.userData.eti = true; m.userData.item = a.id; G.add(m);
     }
+    const letras = Math.min(8, Math.max(0, ...P.wires.map(w => String(A.netOf(w.a)?.label || '').length)));
     if (o.cables) for (const wr of P.wires) {
       const rt = R.rutas.get(wr.id), ia = A.byId.get(unK(wr.a)[0]), ib = A.byId.get(unK(wr.b)[0]); if (!rt || !ia || !ib) continue; if (oculto(cat.get(ia.ref)) || oculto(cat.get(ib.ref))) continue;
       const od = OD[wr.mm] || 3; G.add(conductor(wr, rt, od, wr.color, sel.t === 'wire' && sel.id === wr.id)); const f = FER[wr.mm] || ['', '#999', 8], n = rt.pts.length;
-      if (o.marcas) { const t = A.netOf(wr.a)?.label; if (t) for (const q of [rt.pts, [...rt.pts].reverse()]) { const m = marca(wr, t, q, od); if (m) G.add(m); } }
+      if (o.marcas) { const t = A.netOf(wr.a)?.label; if (t) for (const q of [rt.pts, [...rt.pts].reverse()]) { const m = marca(wr, t, q, od, letras); if (m) G.add(m); } }
       if (wr.fa !== 'nada') G.add(terminal(wr.fa, f[1], f[2], od, rt.pts[0], rt.pts[1])); if (wr.fb !== 'nada') G.add(terminal(wr.fb, f[1], f[2], od, rt.pts[n - 1], rt.pts[n - 2]));
     }
     const caja = sel.t === 'item' ? this.items.get(sel.id) : sel.t === 'rail' || sel.t === 'duct' ? G.children.find(g => g.userData[sel.t] === sel.id) : null;
