@@ -177,3 +177,22 @@ export function rating(c, o = {}) {
 }
 /* la combinación elegida no tiene código en el catálogo del fabricante */
 export const sinCodigo = (c, o) => !!c?.por && !codigo(c, o);
+
+/* ---------- giro de componentes ---------- */
+// El giro va en la referencia del equipo ('krc5micro@90', '@0c', '@270c'): así medidas, bornes, choques y planos lo siguen solos.
+// g = grados sobre la placa (antihorario); c = de canto, con el costado contra la placa.
+export const conGiro = (ref, g = 0, canto = false) => ref.split('@')[0] + (g || canto ? `@${g}${canto ? 'c' : ''}` : '');
+export class Catalogo extends Map {
+  get(id) {
+    const m = /^(.+)@(0|90|180|270)(c?)$/.exec(id || ''); if (!m) return super.get(id);
+    const base = super.get(m[1]); if (!base) return;
+    this.giros ||= new Map(); let v = this.giros.get(id);
+    if (v?.base !== base) {
+      const giro = +m[2], canto = !!m[3]; let w = base.w, h = base.h, d = base.d;
+      if (canto) [w, d] = [d, w]; if (giro % 180) [w, h] = [h, w];
+      this.giros.set(id, v = { ...base, w, h, d, giro, canto, base });
+    }
+    return v;
+  }
+  has(id) { return !!this.get(id); }
+}

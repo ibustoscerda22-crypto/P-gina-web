@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
-import { BASE, codigo, corriente, enPuerta, rating } from '../js/catalogo.js';
+import { BASE, Catalogo, conGiro, codigo, corriente, enPuerta, rating } from '../js/catalogo.js';
 import { analizar, rutear, revisar, K, encajar, marcar, marcasSerie, localTerms, seccionPara, estorban, hacerEspacio, cambiarEquipo, filaDePuente, ponerPuente, soltarPuentes } from '../js/electrico.js';
 import { ejemplo, vacio } from '../js/ejemplo.js';
 import { materiales, listaCables, punteras, clasificar, opcionesDe, leerBOM, listaMarcas } from '../js/bom.js';
-const cat = new Map(BASE.map(c => [c.id, c]));
+const cat = new Catalogo(BASE.map(c => [c.id, c]));
 assert.equal(cat.size, BASE.length, 'ids repetidos');
 for (const c of BASE) { const t = [...c.top, ...c.bot]; assert.equal(new Set(t).size, t.length, c.id + ' bornes repetidos'); for (const k of [...(c.links || []).flat(), ...(c.bridge || []).flat(), ...Object.keys(c.sup || {}), ...Object.keys(c.emit || {}), ...(c.pe || []), ...(c.coil || [])]) assert(t.includes(k), `${c.id}: ${k}`); }
 const P = ejemplo(cat); for (const i of P.items) assert(Number.isFinite(i.x), i.tag + ' sin lugar');
@@ -146,4 +146,14 @@ console.log('OK');
   const A = analizar(P, cat), msgs = revisar(P, cat, A, rutear(P, cat)).map(v => v.msg);
   assert(!msgs.some(m => /encima|choca|fondo/.test(m)), msgs.join(' / '));
   console.log('controlador KUKA OK');
+}
+
+{ // giro de componentes
+  const k = cat.get('krc5micro'), a = cat.get('krc5micro@90'), b = cat.get('krc5micro@0c'), u = cat.get('kukaups');
+  assert.ok(u.h > u.w && u.w > u.d, 'acumulador vertical');
+  assert.deepEqual([a.w, a.h, a.d], [k.h, k.w, k.d]); assert.deepEqual([b.w, b.h, b.d], [k.d, k.h, k.w]);
+  assert.equal(conGiro('krc5micro@90c', 0, false), 'krc5micro');
+  for (const c of [a, b, cat.get('krc5micro@270c'), cat.get('kukaups@180')]) for (const t of localTerms(c)) assert.ok(Math.abs(t.x) <= c.w / 2 + .1 && Math.abs(t.y) <= c.h / 2 + .1 && t.z >= -.1 && t.z <= c.d + 5, c.id + ' borne fuera ' + t.id);
+  const t0 = localTerms(k)[0], t9 = localTerms(a)[0]; assert.deepEqual([t9.x, t9.y], [-t0.y || 0, t0.x || 0]);
+  console.log('giro OK');
 }

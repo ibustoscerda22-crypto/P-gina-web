@@ -134,6 +134,13 @@ const B = {
     if (c.perilla) p.cil(9, 6, 0, -4, d, '#2c3036', 'z', {}, 28);
     for (const [x, y] of puertos(c)) this.rj(p, x, y, d);
   },
+  akku(p, c) { // perfil según el CAD de KUKA (Akkubox): cuerpo achaflanado y dos pletinas de fijación atrás
+    const { w, h, d } = c, a = w / 2, L = h - 32, k = c.cuerpo, f = 17;
+    const s = new THREE.Shape([[-a, 5], [a, 5], [a, d - f], [a - f, d], [f - a, d], [-a, d - f]].map(([x, z]) => new THREE.Vector2(x, -z)));
+    const g = new THREE.ExtrudeGeometry(s, { depth: L, bevelEnabled: false }); g.rotateX(-Math.PI / 2); g.translate(0, -L / 2, 0); p.add(g, k);
+    for (const e of [-1, 1]) { p.caja(w * .855, 26, 5, 0, e * (h / 2 - 13), 0, '#aeb4ba', .6, METAL); for (const x of [-w * .25, w * .25]) p.cil(3.4, .6, x, e * (h / 2 - 7), 5, '#33373d', 'z', {}, 16); }
+    for (const t of localTerms(c)) p.cil(3, 3, t.x, t.y, t.z - 3, '#c9ced4', 'z', METAL, 14);
+  },
   prensa(p, c) { // lo de abajo queda fuera del gabinete, la rosca y la contratuerca dentro
     const M = c.rosca, L = c.h - c.lr, N = '#1c1e22', r = c.sw / 2 * 1.13, seis = (rr, l, y, col) => p.cil(rr, l, 0, y, 0, col, 'y', {}, 6);
     seis(r, L * .3, -L * .15, N); p.cil(c.sw * .46, L * .42, 0, -L * .51, 0, N, 'y', {}, 28); seis(r * .9, L * .2, -L * .82, N); p.cil(c.sw * .3, L * .08, 0, -L * .96, 0, '#34373c', 'y', {}, 24);
@@ -186,7 +193,7 @@ function impresos(c, it, base, ml) {
 }
 /* dónde va la etiqueta del equipo: [y, alto, z o null para apoyarla en el frente] */
 const ETI = { cm: c => c.kA ? [c.h * .29, 7] : c.g ? [88, 9] : [48.5, 7], mcb: [-27.4, 6], rcd: [-27.4, 6], gmot: [-27, 7], pfus: [-24, 5.4], sec: [-34, 5.6, 36.6, 13.4], spd: [-34, 7], cont: c => [-c.h * .31, 7], rseg: c => c.id === 'xpsuaf' ? [15, 6.4] : [c.id === 'psr' ? 31 : 13, 5], psu: c => c.id === 'psasi' ? [-41, 9] : [-15.4, 6.4], modulo: c => c.id === 'plc' ? [18, 8] : c.id === 'gwasi' ? [40, 0] : [-23, 8], switch: c => [-c.h / 2 + 6.5, 7], vdf: c => c.pf ? [-22, 9] : [c.h * .08, 10], enchufe: [-31, 7], rep: [-41, 7] };
-const GEO = new Map(), ZE = new Map(), claveGeo = (c, color = '') => c.id + '|' + color + '|' + [c.w, c.h, c.d, c.rev || 0], botar = g => g?.traverse(m => m.geometry?.dispose());
+const GEO = new Map(), ZE = new Map(), claveGeo = (c, color = '') => c.id + '|' + color + '|' + [c.w, c.h, c.d, c.rev || 0, c.giro || 0, c.canto ? 1 : 0], botar = g => g?.traverse(m => m.geometry?.dispose());
 /* arma un modelo solo para la foto del catálogo y después libera lo que no estaba ya en uso */
 export function efimero(c, mallas, usar) {
   const key = claveGeo(c), a = GEO.get(key), pr = new Map(PR);
@@ -196,8 +203,13 @@ export function efimero(c, mallas, usar) {
   }
 }
 export function modelo(c, it, mallas) {
+  if (c.base) { // girado: se arma derecho y se rota entero, con sus bornes y rótulos
+    const dentro = modelo(c.base, it, mallas), medio = new THREE.Group(), G = new THREE.Group();
+    if (c.canto) { dentro.rotation.y = Math.PI / 2; dentro.position.set(-c.base.d / 2, 0, c.base.w / 2); }
+    medio.add(dentro); medio.rotation.z = c.giro * Math.PI / 180; G.add(medio); G.userData.item = it?.id; return G;
+  }
   const G = new THREE.Group(), color = it?.o?.color || '', key = claveGeo(c, color); let base = GEO.get(key); const ml = mallas.get(c.id);
-  if (!base || base.userData.ml !== ml) { if (ml) base = mallaGrupo(ml, c, it); else { const p = new Pieza(), f = c.propio ? 'libre' : c.gen ? 'gen' : CUAL[c.kind] || c.kind; (B[f] || B.libre).call(B, p, c, it); base = p.grupo(); } base.userData.ml = ml; GEO.set(key, base); ZE.delete(key); }
+  if (!base || base.userData.ml !== ml) { if (ml) base = mallaGrupo(ml, c, it); else { const p = new Pieza(), f = c.propio ? 'libre' : c.id === 'kukaups' ? 'akku' : c.gen ? 'gen' : CUAL[c.kind] || c.kind; (B[f] || B.libre).call(B, p, c, it); base = p.grupo(); } base.userData.ml = ml; GEO.set(key, base); ZE.delete(key); }
   G.add(base.clone()); for (const m of impresos(c, it, base, ml)) G.add(m.clone());
   if (enPuerta(c, it?.o)) { const p = new Pieza(), x = (c.poles - 3) * 17.5; p.caja(86, 66, 34, x, 1, c.d - 32, '#23272d', 3); p.cil(14, 8, x, 1, c.d + 2, '#8b929a', 'z', METAL, 28); G.add(p.grupo()); }
   const t = it ? nomItem(it) : ''; if (t && c.kind !== 'tope') {

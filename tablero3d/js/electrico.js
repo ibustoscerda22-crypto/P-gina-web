@@ -15,9 +15,16 @@ export function itemPos(P, it, c) {
   return { x: it.x, y: it.y, z: c.mount === 'door' ? P.enc.d - 2 : 0 }; // la puerta queda delante de la placa
 }
 const memoT = new Map();
+function girarBorne(t, c) {
+  let { x, y, z } = t, [vx, vy, vz] = t.v || [0, t.s * 9, 2];
+  if (c.canto) { [x, z] = [z - c.base.d / 2, c.base.w / 2 - x]; [vx, vz] = [vz, -vx]; }
+  for (let i = 0; i < c.giro; i += 90) { [x, y] = [-y, x]; [vx, vy] = [-vy, vx]; }
+  return { id: t.id, x: x || 0, y: y || 0, z, v: [vx || 0, vy || 0, vz], s: (Math.abs(vy) > 1 ? vy : y) < 0 ? -1 : 1 };
+}
 export function localTerms(c) {
-  const key = c.id + '|' + c.w + '|' + c.h + '|' + c.d + '|' + c.top + '|' + c.bot;
+  const key = c.id + '|' + c.w + '|' + c.h + '|' + c.d + '|' + c.top + '|' + c.bot + '|' + (c.base ? c.giro + (c.canto ? 'c' : '') : '');
   if (memoT.has(key)) return memoT.get(key);
+  if (c.base) { const l = localTerms(c.base).map(t => girarBorne(t, c)); memoT.set(key, l); return l; }
   const out = [];
   const pon = (id, x, y, z, s, v) => out.push({ id, x, y, z, s, v }); // v = por dónde sale el cable del borne
   if (c.kind === 'ptfix') { // va vertical: dos columnas de 9 y la entrada de 6 mm² arriba
