@@ -177,6 +177,11 @@ console.log('OK');
   assert.equal(P.enc.tipo, 'omnicore'); assert(P.enc.abierto); assert.deepEqual(P.items.map(i => i.ref), ['omnix102', 'dsqc1042', 'dsqc1030', 'dsqc1102', 'dsqc1095']);
   const { encajar } = await import('../js/electrico.js'); const riel = P.rails[0]; assert(encajar(P, cat, riel, 100, 1000) !== null, 'queda riel libre en la puerta');
   assert.deepEqual(revisar(P, cat, analizar(P, cat), rutear(P, cat)).filter(x => /sobresale|superpone|encima|fondo/.test(x.msg || x.m || x.t || '')), []); assert.equal(P.wires.length, 0);
-  assert.equal(cat.get('dsqc1030').top.length + cat.get('dsqc1030').bot.length, 36); rutear(P, cat); revisar(P, cat, analizar(P, cat), rutear(P, cat));
+  { const { localTerms } = await import('../js/electrico.js'); for (const [ref, x1, x2] of [['dsqc1030', 20, 18], ['dsqc1042', 12, 24]]) { const c = cat.get(ref), T = localTerms(c), frente = T.filter(t => t.z > c.d); assert.equal(T.length, c.top.length + c.bot.length); assert.equal(frente.filter(t => t.id !== 'X3').length, x1 + x2, ref);
+    for (const a of frente) for (const b of frente) if (a !== b) assert(Math.hypot(a.x - b.x, a.y - b.y) > 3, `${ref}: ${a.id} y ${b.id} se pisan`); }
+    const t = id => localTerms(cat.get('dsqc1042')).find(t => t.id === id); assert(t('SDI1+').y > t('SDI1-').y && t('SDI1+').x < t('SDI2+').x && t('SDO1+').y > t('SDO3+').y); } rutear(P, cat); revisar(P, cat, analizar(P, cat), rutear(P, cat));
+  { const { plano } = await import('../js/plano.js'), { aQET } = await import('../js/qet.js'), { K } = await import('../js/electrico.js'), it = r => P.items.find(i => i.ref === r).id;
+    P.wires = [{ id: 'w1', a: K(it('omnix102'), 'a'), b: K(it('dsqc1042'), 'PWR DO') }, { id: 'w2', a: K(it('dsqc1042'), 'SDI1+'), b: K(it('dsqc1030'), '24V ') }];
+    const A = analizar(P, cat), R = rutear(P, cat), h = plano(P, cat, A, R, '01-01-2026'), q = aQET(P, h, A, {}); assert(R.size ? R.size === 2 : Object.keys(R).length, 'se rutean los cables'); assert.equal((q.xml || q).match(/<diagram /g).length, h.length); assert(!(q.xml || q).includes('NaN')); }
   console.log('OmniCore OK');
 }

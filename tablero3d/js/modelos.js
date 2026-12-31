@@ -134,6 +134,17 @@ const B = {
     if (c.perilla) p.cil(9, 6, 0, -4, d, '#2c3036', 'z', {}, 28);
     for (const [x, y] of puertos(c)) this.rj(p, x, y, d);
   },
+  dsqc(p, c) { // base de E/S de ABB: cuerpo, regletas enchufables con un alojamiento por borne, red, LEDs, traba azul y ranuras
+    const { w, h, d } = c, k = c.cuerpo; p.caja(w - .3, h, d, 0, 0, 0, k, 1.2);
+    for (const [x0, y0, x1, y1] of c.regletas) p.caja(x1 - x0, y0 - y1, 1.2, (x0 + x1) / 2, (y0 + y1) / 2, d - .6, c.enchufe, .3);
+    for (const t of localTerms(c)) if (t.z > d) { if (t.id[0] === 'X') continue; p.caja(6, 2.7, .4, t.x, t.y, d + .6, '#0e1114', .1); p.caja(1.5, 1.5, .25, t.x + (t.x < 0 ? -1.2 : 1.2), t.y, d + 1, '#b8bec4', .1, METAL); }
+    for (const [x, y] of c.puertos) this.rj(p, x, y, d);
+    for (const [x, y] of c.leds) p.caja(1.5, 1.3, .5, x, y, d, '#5b646b', .1);
+    p.cil(1.3, .6, c.rotulos.find(r => r[2] === 'RST')[0], -43.8, d, '#3a4046', 'z', {}, 16);
+    for (let i = 0; i < 4; i++) p.caja(9 - i, 2.6, 4, -7.5 + i * 5, h / 2 - .4, d * .62, '#2b3035', .2); // X4 arriba
+    for (let z = 6; z < d * .5; z += 5) p.caja(w * .8, .5, 1.6, 0, h / 2, z, '#6d6a55', .1);
+    p.caja(1.6, 22, 30, -w / 2, -4, d * .3, '#3d55b8', .6);
+  },
   camara(p, c) { p.caja(c.w, c.h, c.d, 0, 0, 0, '#2a2e33', 2.5); p.cil(c.w * .36, 26, 0, 0, c.d, '#1b1d20', 'z', METAL, 32); p.cil(c.w * .4, 5, 0, 0, c.d + 26, '#3a3f45', 'z', METAL, 32); p.cil(c.w * .28, 1, 0, 0, c.d + 31, '#1d3550', 'z', METAL, 32); },
   barraluz(p, c) { p.caja(c.w, c.h, c.d - 2, 0, 0, 0, '#22262b', 3); p.caja(c.w - 20, c.h - 10, 2.5, 0, 0, c.d - 2, '#f4f1dc', 1); for (const s of [-1, 1]) p.caja(8, c.h + 4, c.d * .6, s * (c.w / 2 - 4), 0, 0, '#9aa1a8', 1, METAL); },
   krc(p, c) { // KR C5 micro según las fotos de KUKA: tapa clara, costados gris hierro, conectores abajo y arriba
@@ -219,7 +230,7 @@ export function modelo(c, it, mallas) {
   }
   const G = new THREE.Group(), color = it?.o?.color || '', key = claveGeo(c, color); let base = GEO.get(key); const ml = mallas.get(c.id);
   if (!base || base.userData.ml !== ml) { if (ml) base = mallaGrupo(ml, c, it); else { const p = new Pieza(), f = c.forma ? c.forma : c.propio ? 'libre' : c.id === 'kukaups' ? 'akku' : c.id === 'krc5micro' ? 'krc' : c.gen ? 'gen' : CUAL[c.kind] || c.kind; (B[f] || B.libre).call(B, p, c, it); base = p.grupo(); } base.userData.ml = ml; GEO.set(key, base); ZE.delete(key); }
-  G.add(base.clone()); for (const m of impresos(c, it, base, ml)) G.add(m.clone());
+  G.add(base.clone()); for (const m of c.rotulos && !ml ? [serigrafia(c)] : impresos(c, it, base, ml)) G.add(m.clone());
   if (c.cara && !ml) { const q = lamina(c.cara, c.w - .6, c.h - .6); q.position.z = c.d + .7; G.add(q); }
   if (enPuerta(c, it?.o)) { const p = new Pieza(), x = (c.poles - 3) * 17.5; p.caja(86, 66, 34, x, 1, c.d - 32, '#23272d', 3); p.cil(14, 8, x, 1, c.d + 2, '#8b929a', 'z', METAL, 28); G.add(p.grupo()); }
   const t = it ? nomItem(it) : ''; if (t && c.kind !== 'tope') {
@@ -229,7 +240,7 @@ export function modelo(c, it, mallas) {
     else if (it.pos || c.kind === 'fusb') { const l = etiqueta([it.pos ? String(it.pos) : t], it.pos ? 4.6 : 15, Math.min(5.6, c.w - 1)); if (!it.pos) l.rotation.z = Math.PI / 2; l.position.set(0, 0, c.d + (c.kind === 'fusb' ? .4 : .9)); G.add(l); }
     else if (c.kind === 'ptfix') { const e = Math.min(1, c.w / 28.6), l = etiqueta([t], 14 * e, 5 * e); l.position.set(6.4 * e, 23.6, c.d + .5); G.add(l); }
     else if (c.w < 14) { const l = etiqueta([t], c.kind === 'rele' ? 15 : 17, Math.min(5, c.w - 1)); l.rotation.z = Math.PI / 2; const y = c.kind === 'rele' ? -c.h * .25 : -29; if (!ZE.has(key)) ZE.set(key, zFrente(base, 2, 8, 0, y)); l.position.set(0, y, ZE.get(key) + 2.4); G.add(l); }
-    else { const e = c.gen ? [-c.h / 2 + 14, Math.min(6, c.h * .1)] : c.propio || ml?.de ? [c.h * .32, 7] : (typeof ETI[c.kind] === 'function' ? ETI[c.kind](c) : ETI[c.kind]) || [0, 8], gw = c.id === 'gwasi', psu = c.kind === 'psu' && c.id !== 'psasi', h = gw ? 6 : e[1], w = e[3] || (gw ? 30 : psu ? Math.min(24, c.w - 12) : Math.min(c.w - 2, h * 4.4)), x = e[2] ?? (gw ? -37 : psu ? 3.4 : 0); if (!ZE.has(key)) ZE.set(key, zFrente(base, w * .8, h, x, e[0])); const l = etiqueta([t], w, h); l.position.set(x, e[0], Math.max(ZE.get(key), gw || c.pf ? c.d - .2 : 0) + .45); G.add(l); }
+    else { const e = c.etiY ? [c.etiY, 3.6] : c.gen ? [-c.h / 2 + 14, Math.min(6, c.h * .1)] : c.propio || ml?.de ? [c.h * .32, 7] : (typeof ETI[c.kind] === 'function' ? ETI[c.kind](c) : ETI[c.kind]) || [0, 8], gw = c.id === 'gwasi', psu = c.kind === 'psu' && c.id !== 'psasi', h = gw ? 6 : e[1], w = e[3] || (gw ? 30 : psu ? Math.min(24, c.w - 12) : Math.min(c.w - 2, h * 4.4)), x = e[2] ?? (gw ? -37 : psu ? 3.4 : 0); if (!ZE.has(key)) ZE.set(key, zFrente(base, w * .8, h, x, e[0])); const l = etiqueta([t], w, h); l.position.set(x, e[0], Math.max(ZE.get(key), gw || c.pf ? c.d - .2 : 0) + .45); G.add(l); }
   }
   G.userData.item = it?.id; return G;
 }
@@ -238,6 +249,15 @@ export function modelo(c, it, mallas) {
 export function manilla(c, it, eje) {
   const p = new Pieza(), x = (c.poles - 3) * 17.5, y = 1; p.caja(75, 75, 6, x, y, 0, '#f2c500', 3); p.cil(27, 8, x, y, 6, '#d2232a', 'z', {}, 40); p.caja(16, 62, 24, x, y, 14, '#d2232a', 5); p.caja(2.4, 16, .5, x, y + 20, 38, '#f7f7f5', .1);
   if (eje > 0) p.caja(8, 8, eje, x, y, -eje, '#aab1b9', .5, METAL); const G = p.grupo(), l = etiqueta([nomItem(it)], 30, 10); l.position.set(x, y - 47, 1.2); G.add(l); G.userData.item = it.id; return G;
+}
+/* textos impresos en la cara del equipo */
+const SERI = new Map();
+function serigrafia(c) {
+  let m = SERI.get(c.id); if (m) return m;
+  const K = 14, cv = document.createElement('canvas'); cv.width = c.w * K; cv.height = c.h * K; const g = cv.getContext('2d'); g.fillStyle = '#14181c'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  for (const [x, y, t, a = 2.4] of c.rotulos) { g.font = `600 ${a * K}px sans-serif`; g.fillText(t, (x + c.w / 2) * K, (c.h / 2 - y) * K); }
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  m = new THREE.Mesh(new THREE.PlaneGeometry(c.w, c.h), new THREE.MeshBasicMaterial({ map: t, transparent: true, toneMapped: false, depthWrite: false })); m.position.z = c.d + .25; m.userData.eti = true; SERI.set(c.id, m); return m;
 }
 /* dibujo del fabricante pegado como cara; si la imagen no está (no va al repositorio) queda transparente */
 const CARAS = new Map();

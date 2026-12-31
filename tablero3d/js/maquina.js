@@ -48,7 +48,7 @@ export function montarControlador(P, cat, n) {
 export function montarOmniCore(P, cat) {
   Object.assign(P.enc, { tipo: 'omnicore', abierto: true, w: 1310, h: 720, d: 390 }); let k = 0; const id = () => `${P.maq.id}_${++k}`;
   const puerta = { id: id(), x: 801, y: 545, len: 396 }, fuente = { id: id(), x: 425, y: 600, len: 150 }; P.rails = [puerta, fuente]; P.ducts = [];
-  for (const [ref, tag, rail, x] of [['omnix102', 'X102', puerta, 815], ['dsqc1042', 'IOS-01', puerta, 852], ['dsqc1030', 'IO-01', puerta, 886], ['dsqc1102', 'PS-01', fuente, 500]]) if (cat.get(ref)) P.items.push({ id: id(), ref, tag, o: {}, rail: rail.id, x });
+  for (const [ref, tag, rail, x] of [['omnix102', 'X102', puerta, 815], ['dsqc1042', 'IOS-01', puerta, 854], ['dsqc1030', 'IO-01', puerta, 889], ['dsqc1102', 'PS-01', fuente, 500]]) if (cat.get(ref)) P.items.push({ id: id(), ref, tag, o: {}, rail: rail.id, x });
   P.items.push({ id: id(), ref: 'dsqc1095', tag: 'MC-01', o: {}, x: 1006, y: 262 });
   return P;
 }

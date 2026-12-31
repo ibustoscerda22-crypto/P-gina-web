@@ -46,6 +46,9 @@ export function localTerms(c) {
   if (c.kind === 'rep') { // barras escalonadas con tapa: entradas y salidas van todas por abajo
     const n = c.bot.length / 4, e = c.w / 2 - 11.5, pe = c.w > 100 ? 8 : 4, x0 = c.w > 100 ? 45.5 : 25, pk = Math.min(6.4, (c.w - x0 - 8) / n); c.top.forEach((id, i) => pon(id, -e + i * pe, 30 - i * 20, c.d * .5 + 8, -1, [0, -8, 9 - i * 2])); c.bot.forEach((id, i) => { const f = Math.floor(i / n), k = i % n; pon(id, -c.w / 2 + x0 + k * pk + f * 1, 30 - f * 20, c.d * .5 + 8, -1, [0, -8, 8 - f]); }); memoT.set(key, out); return out;
   }
+  if (c.frente) { // bornes en la cara del equipo, donde están en el aparato real
+    for (const id of [...c.top, ...c.bot]) { const [x, y, z, vx, vy, vz] = c.frente[id]; pon(id, x, y, z, y >= 0 ? 1 : -1, [vx, vy, vz]); } memoT.set(key, out); return out;
+  }
   const fila = (ls, s) => {
     const n = ls.length; if (!n) return;
     const filas = c.dosfilas ? n : n > 10 && c.w / n < 5 ? 2 : 1; // muchos bornes: se escalonan
