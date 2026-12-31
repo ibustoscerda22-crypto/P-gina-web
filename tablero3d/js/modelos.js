@@ -145,6 +145,10 @@ const B = {
     for (let z = 6; z < d * .5; z += 5) p.caja(w * .8, .5, 1.6, 0, h / 2, z, '#6d6a55', .1);
     p.caja(1.6, 22, 30, -w / 2, -4, d * .3, '#3d55b8', .6);
   },
+  q0(p, c) { // seccionador visto desde dentro de la puerta: cuerpo con escalón para los bornes y eje del mando
+    const { w, h, d } = c; p.caja(w, h, 30, 0, 0, 0, '#23262b', 2); p.caja(w - 4, h - 34, d - 30, 0, 0, 30, '#2f343a', 2); p.caja(w - 14, 9, .6, 0, 14, d, '#d8b200', .1);
+    for (const t of localTerms(c)) { p.caja(16, 14, 7, t.x, t.y, 30, '#1a1d21', .8); p.cil(4.5, 1.6, t.x, t.y, 36.4, '#b9bfc6', 'z', METAL, 16); }
+  },
   camara(p, c) { p.caja(c.w, c.h, c.d, 0, 0, 0, '#2a2e33', 2.5); p.cil(c.w * .36, 26, 0, 0, c.d, '#1b1d20', 'z', METAL, 32); p.cil(c.w * .4, 5, 0, 0, c.d + 26, '#3a3f45', 'z', METAL, 32); p.cil(c.w * .28, 1, 0, 0, c.d + 31, '#1d3550', 'z', METAL, 32); },
   barraluz(p, c) { p.caja(c.w, c.h, c.d - 2, 0, 0, 0, '#22262b', 3); p.caja(c.w - 20, c.h - 10, 2.5, 0, 0, c.d - 2, '#f4f1dc', 1); for (const s of [-1, 1]) p.caja(8, c.h + 4, c.d * .6, s * (c.w / 2 - 4), 0, 0, '#9aa1a8', 1, METAL); },
   krc(p, c) { // KR C5 micro según las fotos de KUKA: tapa clara, costados gris hierro, conectores abajo y arriba
@@ -268,7 +272,45 @@ function lamina(url, w, h) {
 /* el OmniCore abierto: cuerpo oficial, puerta oficial girada 180° sobre su bisagra y las dos vistas del plano */
 function omniAbierto() {
   const G = omni('cuerpo'), p = omni('puerta'), H = 643.6; p.rotation.y = Math.PI; p.position.set(2 * H, 0, 374.5); G.add(p);
-  const a = lamina('img/omni-interior.png', 653, 882); a.position.set(-23 + 653 / 2, 762 - 882 / 2, -3); const b = lamina('img/omni-puerta.png', 659, 800); b.position.set(H + 659 / 2, 735 - 400, -3); const f = lamina('img/omni-fip.png', 653, 178); f.position.set(-23 + 653 / 2, -12, 250); f.rotation.x = Math.atan2(143, 100); G.add(a, b, f); return G;
+  const a = lamina('img/omni-interior.png', 653, 882); a.position.set(-23 + 653 / 2, 762 - 882 / 2, -3); const b = lamina('img/omni-puerta.png', 659, 800); b.position.set(H + 659 / 2, 735 - 400, -3); const f = lamina('img/omni-fip.png', 653, 178); f.position.set(-23 + 653 / 2, -12, 250); f.rotation.x = Math.atan2(143, 100); G.add(a, b, f);
+  unidades(G); alimentacion(G, f); return G;
+}
+/* unidades de accionamiento y potencia con fondo: caja gris y, al frente, su parte del dibujo del interior (medidas en px de la vista) */
+function unidades(G) {
+  const p = new Pieza();
+  for (const [x0, x1, y0, y1, z] of [[19, 145, 520, 674, 100], [147, 287, 520, 674, 100], [291, 418, 520, 674, 100], [12, 289, 76, 508, 118], [291, 554, 76, 508, 118]]) {
+    const w = x1 - x0, h = y1 - y0, x = (x0 + x1) / 2, y = (y0 + y1) / 2; p.caja(w, h, z, x, y, -2, '#a9aeb3', 1.5, { metalness: .45, roughness: .5 });
+    const q = lamina('img/omni-interior.png', w, h), uv = q.geometry.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, (x0 + 23 + uv.getX(i) * w) / 653, 1 - (762 - y0 - uv.getY(i) * h) / 882); q.position.set(x, y, z - 1.7); G.add(q);
+  }
+  G.add(p.grupo());
+}
+/* cable de fábrica por una lista de puntos; PE en verde y amarillo */
+const RAYAS = typeof document !== 'undefined' && (() => { const t = new THREE.DataTexture(new Uint8Array([46, 150, 70, 255, 240, 205, 20, 255]), 2, 1); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.needsUpdate = true; return t; })();
+function cable(pts, radio, color) {
+  const c = new THREE.CatmullRomCurve3(pts.map(q => new THREE.Vector3(...q)), false, 'centripetal'), g = new THREE.TubeGeometry(c, pts.length * 14, radio, 10);
+  let m; if (color === 'pe') { const t = RAYAS.clone(); t.repeat.x = c.getLength() / 16; t.needsUpdate = true; m = new THREE.MeshStandardMaterial({ map: t, roughness: .55 }); } else m = new THREE.MeshStandardMaterial({ color, roughness: .5 });
+  return new THREE.Mesh(g, m);
+}
+/* lo que trae cableado el controlador (plano 3HAC074000-008, hojas 11-13 y 63): X0 → Q0 → A1.X1, tierra, A1.X15 → DSQC1102 → X102.
+   Los conectores Q0, DSQC1102 y X102 son equipos del tablero; los recorridos son de referencia. */
+function alimentacion(G, fip) {
+  const p = new Pieza(), NG = '#17191c', AZ = '#1d55b8';
+  p.caja(26, 56, 17, 523, 127, 116, '#2f7d4f', 1.5); for (const y of [142, 132, 122, 112]) p.cil(3.4, 2, 523, y, 133, '#c9ced3', 'z', METAL, 14); // A1.X1
+  p.caja(34, 18, 14, 425, 477, 116, '#2f7d4f', 1.2); // A1.X15
+  p.cil(6, 6, 600, 60, -2, '#c9a44a', 'z', METAL, 6); G.add(p.grupo()); // perno de tierra +D2-PE
+  for (const [i, x] of [-22, 0, 22].entries()) {
+    const n = i * 9;
+    G.add(cable([[560 + n, 8, 215], [584 + n, 60, 90], [590 + n, 250, 30], [592 + n, 600, 24 + n], [616 + n, 690, 40], [662, 718 - n, 52], [727 + x, 712 - n, 46], [727 + x, 685, 37]], 3.6, NG)); // X0 → Q0 1-3-5
+    G.add(cable([[727 + x, 611, 37], [727 + x, 588 - n, 50], [690, 566 - n, 56], [640, 556 - n, 70], [592 - n, 520, 90], [575 - n, 300, 120], [568 - n, 122 - n, 138], [524, 132 - i * 10, 135]], 3.6, NG)); // Q0 2-4-6 → A1.X1:2-4
+  }
+  G.add(cable([[588, 8, 210], [612, 45, 60], [600, 60, 4]], 3.8, 'pe'), cable([[600, 60, 4], [590, 110, 60], [560, 150, 134], [524, 142, 135]], 3.8, 'pe'));
+  G.add(cable([[417, 477, 130], [400, 500, 140], [430, 545, 120], [462, 640, 90], [478, 668, 40], [482, 655, 14]], 1.7, NG), cable([[434, 477, 130], [446, 505, 136], [480, 545, 110], [510, 640, 90], [505, 668, 40], [500, 655, 14]], 1.7, NG)); // A1.X15 → fuente L, N
+  for (const [n, dx] of [[0, 0], [7, 8]]) G.add(cable([[490 + dx * 2, 545, 14], [500 + dx, 525 - n, 70], [590, 520 - n, 60], [640, 535 - n, 56], [700, 530 - n, 50], [780, 500 - n, 40], [810 + dx, 500, 30], [811 + dx, 520, 24]], 2.3, AZ)); // fuente +, - → X102
+  // X0: caperuza del conector de red, prensaestopa y la acometida del cliente
+  const h = new Pieza(), X = 568 - 303.5; h.caja(54, 96, 10, X, 0, .5, '#8d949b', 3, METAL); h.caja(46, 86, 40, X, 0, 10, '#6f767d', 6, METAL); for (const y of [-30, 30]) h.caja(58, 7, 8, X, y, 14, '#c3c8cd', 2, METAL); h.cil(13, 14, X, -18, 50, '#2b2f34', 'z', {}, 24);
+  const H = h.grupo(); H.position.copy(fip.position); H.rotation.copy(fip.rotation); G.add(H);
+  const m = (x, y, z) => new THREE.Vector3(x, y, z).applyEuler(fip.rotation).add(fip.position).toArray(), s = m(X, -18, 62);
+  G.add(cable([s, m(X, -30, 96), [s[0] + 8, s[1] - 90, s[2] + 40], [s[0] + 12, -260, s[2] + 10], [s[0] + 12, -360, s[2] - 40]], 10, NG));
 }
 /* ---------- estructura ---------- */
 export function riel(r) { const p = new Pieza(), L = r.len, c = '#d3d7da', t = RIELES[r.tipo] || RIELES['35x7.5'], A = t.h / 2, P = t.d, G = r.tipo === 'G32';

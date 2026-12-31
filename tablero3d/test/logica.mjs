@@ -174,7 +174,7 @@ console.log('OK');
 { // CompactPallet: el controlador OmniCore como tablero, con su fuente e I/O dentro del espacio útil
   const { montarOmniCore } = await import('../js/maquina.js');
   const P = vacio(1310, 720, 390); P.maq = { id: 'm', tipo: 'cpallet', orden: 0 }; montarOmniCore(P, cat);
-  assert.equal(P.enc.tipo, 'omnicore'); assert(P.enc.abierto); assert.deepEqual(P.items.map(i => i.ref), ['omnix102', 'dsqc1042', 'dsqc1030', 'dsqc1102', 'dsqc1095']);
+  assert.equal(P.enc.tipo, 'omnicore'); assert(P.enc.abierto); assert.deepEqual(P.items.map(i => i.ref), ['omnix102', 'dsqc1042', 'dsqc1030', 'dsqc1102', 'omniq0', 'dsqc1095']);
   const { encajar } = await import('../js/electrico.js'); const riel = P.rails[0]; assert(encajar(P, cat, riel, 100, 1000) !== null, 'queda riel libre en la puerta');
   assert.deepEqual(revisar(P, cat, analizar(P, cat), rutear(P, cat)).filter(x => /sobresale|superpone|encima|fondo/.test(x.msg || x.m || x.t || '')), []); assert.equal(P.wires.length, 0);
   { const { localTerms } = await import('../js/electrico.js'); for (const [ref, x1, x2] of [['dsqc1030', 20, 18], ['dsqc1042', 12, 24]]) { const c = cat.get(ref), T = localTerms(c), frente = T.filter(t => t.z > c.d); assert.equal(T.length, c.top.length + c.bot.length); assert.equal(frente.filter(t => t.id !== 'X3').length, x1 + x2, ref);
