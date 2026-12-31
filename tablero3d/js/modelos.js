@@ -270,9 +270,17 @@ function lamina(url, w, h) {
   return new THREE.Mesh(new THREE.PlaneGeometry(w, h), m);
 }
 /* el OmniCore abierto: cuerpo oficial, puerta oficial girada 180° sobre su bisagra y las dos vistas del plano */
+/* La puerta del OmniCore abierta queda en el plano del frente del gabinete (z + DZ). Lo que va de ella al interior (x < 625)
+   baja por delante de los accionamientos, avanza bajo el riel más bajo de la pared derecha y rodea su borde por la bisagra. */
+export const DZ = 390, PUERTA_X = 625;
+export function porBisagra(pts) { const r = [];
+  pts.forEach((b, i) => { const a = pts[i - 1]; if (a && (a[0] < PUERTA_X) !== (b[0] < PUERTA_X)) { const [c, p] = a[0] < PUERTA_X ? [a, b] : [b, a], y = 125 + Math.max(0, Math.min(760, (c[1] + p[1]) / 2)) * .075, x = 590 + (c[1] % 20) * .5,
+    paso = [[x, y, 128], [x + 4, y, 372], [610, y, DZ + 8], [648, y, DZ + 10]]; r.push(...(a === c ? paso : paso.reverse())); } r.push(b); });
+  return r;
+}
 function omniAbierto() {
-  const G = omni('cuerpo'), p = omni('puerta'), H = 643.6; p.rotation.y = Math.PI; p.position.set(2 * H, 0, 374.5); G.add(p);
-  const a = lamina('img/omni-interior.png', 653, 882); a.position.set(-23 + 653 / 2, 762 - 882 / 2, -3); const b = lamina('img/omni-puerta.png', 659, 800); b.position.set(H + 659 / 2, 735 - 400, -3); const f = lamina('img/omni-fip.png', 653, 178); f.position.set(-23 + 653 / 2, -12, 250); f.rotation.x = Math.atan2(143, 100); G.add(a, b, f);
+  const G = omni('cuerpo'), p = omni('puerta'), H = 643.6; p.rotation.y = Math.PI; p.position.set(2 * H, 0, 374.5 + DZ); G.add(p); // abierta 180°, a ras del borde delantero
+  const a = lamina('img/omni-interior.png', 653, 882); a.position.set(-23 + 653 / 2, 762 - 882 / 2, -3); const b = lamina('img/omni-puerta.png', 659, 800); b.position.set(H + 659 / 2, 735 - 400, -3 + DZ); const f = lamina('img/omni-fip.png', 653, 178); f.position.set(-23 + 653 / 2, -12, 250); f.rotation.x = Math.atan2(143, 100); G.add(a, b, f);
   unidades(G); alimentacion(G, f); return G;
 }
 /* unidades de accionamiento y potencia con fondo: caja gris y, al frente, su parte del dibujo del interior (medidas en px de la vista) */
@@ -286,7 +294,8 @@ function unidades(G) {
 }
 /* cable de fábrica por una lista de puntos; PE en verde y amarillo */
 const RAYAS = typeof document !== 'undefined' && (() => { const t = new THREE.DataTexture(new Uint8Array([46, 150, 70, 255, 240, 205, 20, 255]), 2, 1); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.needsUpdate = true; return t; })();
-function cable(pts, radio, color) {
+function cable(pts, radio, color, directo) {
+  pts = pts.map(([x, y, z]) => [x, y, x >= PUERTA_X ? z + DZ : z]); if (!directo) pts = porBisagra(pts);
   const c = new THREE.CatmullRomCurve3(pts.map(q => new THREE.Vector3(...q)), false, 'centripetal'), g = new THREE.TubeGeometry(c, pts.length * 14, radio, 10);
   let m; if (color === 'pe') { const t = RAYAS.clone(); t.repeat.x = c.getLength() / 16; t.needsUpdate = true; m = new THREE.MeshStandardMaterial({ map: t, roughness: .55 }); } else m = new THREE.MeshStandardMaterial({ color, roughness: .5 });
   return new THREE.Mesh(g, m);
@@ -360,7 +369,7 @@ function arnes(C, fip) {
   for (const x of [854, 889]) haz(2, 4, 1.2, AZ, [[x, 596, 62], [x + 8, 622, 56], [940, 610, 30], [955, 400, 40], [975, 338, 62]]);
   // tierras: puente a la puerta y trenzas de la bisagra
   w(3.4, 'pe', [600, 60, 4], [620, 40, 60], [660, 70, 50], [700, 100, 8]);
-  for (const y of [230, 640]) w(4, MALLA, [606, y, 2], [628, y - 18, 70], [662, y - 18, 60], [684, y, 4]);
+  for (const y of [110, 705]) C.add(cable([[608, y, 372], [622, y - 14, 404], [650, y - 14, 414 - DZ], [684, y, 388 - DZ]], 4, MALLA, true)); // en la bisagra, del borde a la puerta
 }
 /* ---------- estructura ---------- */
 export function riel(r) { const p = new Pieza(), L = r.len, c = '#d3d7da', t = RIELES[r.tipo] || RIELES['35x7.5'], A = t.h / 2, P = t.d, G = r.tipo === 'G32';

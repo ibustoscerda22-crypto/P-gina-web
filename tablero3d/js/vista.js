@@ -2,13 +2,13 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { manilla, modelo, efimero, riel, canaleta, gabinete, puerta, conductor, terminal, marca, mat } from './modelos.js';
+import { manilla, modelo, efimero, riel, canaleta, gabinete, puerta, conductor, terminal, marca, mat, DZ, PUERTA_X, porBisagra } from './modelos.js';
 import { itemPos, termPos, unK, K, FIELDY, puentes } from './electrico.js';
 import { enPuerta, FER, OD } from './catalogo.js';
 import { placa, tornillosRiel, herrajes, sombraPared, salidas, prensaCable, pasacables } from './realismo.js';
 
 const V3 = THREE.Vector3;
-const PARED = { izq: { x: 1, giro: Math.PI / 2 }, der: { x: 615, giro: -Math.PI / 2 } }; // caras interiores del OmniCore
+const PARED = { puerta: { x: 0, giro: 0 }, izq: { x: 1, giro: Math.PI / 2 }, der: { x: 615, giro: -Math.PI / 2 } }; // caras interiores del OmniCore
 export class Vista {
   constructor(host, fondo) {
     this.host = host; const r = this.r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: false }); r.setPixelRatio(Math.min(devicePixelRatio, 2)); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap; r.shadowMap.autoUpdate = false; r.toneMapping = THREE.NeutralToneMapping; r.toneMappingExposure = .8;
@@ -39,18 +39,18 @@ export class Vista {
   encuadrar(cual = 'iso') {
     this.ultima = cual; const e = this.enc || { w: 600, h: 600, d: 250 }, campo = this.hayCampo, y0 = campo ? FIELDY - 60 : e.tipo === 'omnicore' ? -200 : -40, y1 = e.h + 110, c = new V3(e.w / 2, (y0 + y1) / 2, cual === 'iso' ? e.d * .3 : 0), dir = cual === 'iso' ? new V3(.42, .2, 1) : new V3(0, 0, 1); dir.normalize();
     if (!this.host.clientWidth) { this.reencuadrar = cual; return; } this.reencuadrar = null;
-    const lado = e.lat && (cual === 'izq' || cual === 'der') ? cual : null; this.r.clippingPlanes = !lado ? [] : [lado === 'izq' ? new THREE.Plane(new V3(-1, 0, 0), 110) : new THREE.Plane(new V3(1, 0, 0), -500)]; // corta lo que tapa la pared
+    const lado = e.lat && (cual === 'izq' || cual === 'der') ? cual : null; this.r.clippingPlanes = !lado ? [] : [lado === 'izq' ? new THREE.Plane(new V3(-1, 0, 0), 110) : new THREE.Plane(new V3(1, 0, 0), -500), ...(lado === 'der' ? [new THREE.Plane(new V3(-1, 0, 0), 625)] : [])]; // corta lo que tapa la pared
     if (lado) { const x = PARED[lado].x, dist = 390 / Math.tan(this.cam.fov * Math.PI / 360) * Math.max(1, .75 / this.cam.aspect); this.ct.target.set(x, 420, 210); this.cam.position.set(x + (lado === 'izq' ? dist : -dist), 420, 210); this.ct.update(); this.pintar(); return; }
     const t = Math.tan(this.cam.fov * Math.PI / 360), m = cual === 'iso' ? 1.14 : 1.04, dist = Math.max((y1 - y0) / 2 / t, (e.w + 90 + (cual === 'iso' ? e.d * .6 : 0)) / 2 / t / this.cam.aspect) * m + e.d * .6; this.ct.target.copy(c); this.cam.position.copy(c).addScaledVector(dir, dist); this.ct.update(); this.pintar();
   }
-  lado(x) { return !this.enc?.lat ? null : x < 0 ? 'izq' : x > this.enc.w ? 'der' : null; }
+  lado(x) { return !this.enc?.lat ? null : x < 0 ? 'izq' : x > this.enc.w ? 'der' : x >= PUERTA_X ? 'puerta' : null; }
   grupoDe(x) { return this.paredes?.[this.lado(x)] || this.raiz; }
   plegar(v) { const g = this.paredes?.[this.lado(v.x)]; return g ? v.applyMatrix4(g.matrix) : v; } // punto del tablero → dónde está de verdad
   colocar(g, p) { const de = this.grupoDe(p.x); if (g.parent !== de) de.add(g); g.position.set(p.x, p.y, p.z); }
   limpiar() { this.raiz.traverse(m => { m.geometry?.dispose(); if (m.userData.eti) m.material.dispose(); if (m.isInstancedMesh) m.dispose(); }); this.raiz.clear(); }
   construir(P, cat, A, R, o) { // o: {sel, puerta, tapas, cables, bornes, inicio, mallas}
     this.limpiar(); this.P = P; this.cat = cat; this.enc = P.enc; this.items = new Map(); this.terms = []; const G = this.raiz, { w, h, d } = P.enc, sel = o.sel || {}; if (P.enc.abierto) o = { ...o, puerta: 'abierta' };
-    this.paredes = null; if (P.enc.lat) { this.paredes = {}; for (const [k, p] of Object.entries(PARED)) { const g = new THREE.Group(); g.rotation.y = p.giro; g.position.set(p.x, 0, k === 'izq' ? 20 : 20 - w); g.updateMatrix(); G.add(g); this.paredes[k] = g; } }
+    this.paredes = null; if (P.enc.lat) { this.paredes = {}; for (const [k, p] of Object.entries(PARED)) { const g = new THREE.Group(); g.rotation.y = p.giro; g.position.set(p.x, 0, k === 'puerta' ? DZ : k === 'izq' ? 20 : 20 - w); g.updateMatrix(); G.add(g); this.paredes[k] = g; } }
     G.add(gabinete(P.enc), ...(P.enc.abierto ? [] : [placa(w, h)]), ...(P.enc.tipo === 'omnicore' ? [] : [herrajes(P.enc), Object.assign(sombraPared(P.enc), { name: 'sombra' })])); { const a = G.getObjectByName('arnes'); if (a) { a.visible = o.cables !== false; const mc = P.items.find(i => i.ref === 'dsqc1095');
       for (const p of a.children) if (p.name.startsWith('puente:')) { const [, x, n, , m] = p.name.split(':'), k = [`${mc?.id}|${x}:${n}`, `${mc?.id}|${x}:${m}`]; p.visible = !P.wires.some(w => k.includes(w.a) || k.includes(w.b)); } } } for (const r of P.rails) this.grupoDe(r.x).add(riel(r), tornillosRiel(r)); for (const c of P.ducts) G.add(canaleta(c, o.tapas));
     if (o.puerta !== 'retirada') { const p = puerta(P.enc, o.puerta); p.position.z = d - 9; G.add(p); }
@@ -65,7 +65,7 @@ export class Vista {
     G.add(pasacables(P.enc, ext?.prensas || [])); for (const p of ext?.prensas || []) G.add(prensaCable(p));
     if (o.cables) for (const wr of P.wires) {
       let rt = ext.ver.get(wr.id) || R.rutas.get(wr.id); const ia = A.byId.get(unK(wr.a)[0]), ib = A.byId.get(unK(wr.b)[0]); if (!rt || !ia || !ib) continue; if (oculto(cat.get(ia.ref)) || oculto(cat.get(ib.ref))) continue;
-      if (this.paredes) rt = { ...rt, pts: rt.pts.map(p => this.plegar(new V3(...p)).toArray()) };
+      if (this.paredes) rt = { ...rt, pts: porBisagra(rt.pts.map(p => this.plegar(new V3(...p)).toArray())) };
       const od = OD[wr.mm] || 3; G.add(conductor(wr, rt, od, wr.color, sel.t === 'wire' && sel.id === wr.id)); const f = FER[wr.mm] || ['', '#999', 8], n = rt.pts.length;
       if (o.marcas) { const t = A.netOf(wr.a)?.label; if (t) for (const q of [rt.pts, [...rt.pts].reverse()]) { const m = marca(wr, t, q, od, letras); if (m) G.add(m); } }
       if (wr.fa !== 'nada') G.add(terminal(wr.fa, f[1], f[2], od, rt.pts[0], rt.pts[1])); if (wr.fb !== 'nada') G.add(terminal(wr.fb, f[1], f[2], od, rt.pts[n - 1], rt.pts[n - 2]));
@@ -83,7 +83,8 @@ export class Vista {
   borne(x, y, max = 24) { const b = this.r.domElement.getBoundingClientRect(), q = new V3(); let best = null, bd = max; for (const t of this.terms) { if (this.cortado(t.v)) continue; q.copy(t.v).project(this.cam); if (q.z > 1) continue; const d = Math.hypot((q.x + 1) / 2 * b.width + b.left - x, (1 - q.y) / 2 * b.height + b.top - y); if (d < bd) { bd = d; best = t.k; } } return best; }
   punto(x, y, z) { this.ray.setFromCamera(this.ndc(x, y), this.cam); const v = new V3();
     if (this.enc?.lat) { const { origin: o, direction: dir } = this.ray.ray; // primero las paredes, si el puntero da en ellas por dentro
-      for (const [k, p] of Object.entries(PARED)) { const s = k === 'izq' ? -1 : 1; if (dir.x * s <= 0) continue; const t = (p.x - s * 8 - o.x) / dir.x; if (t <= 0) continue; const h = o.clone().addScaledVector(dir, t); if (h.y > 80 && h.y < 700 && h.z > 100 && h.z < 385) return new V3(k === 'izq' ? 20 - h.z : h.z - 20 + this.enc.w, h.y, 8); } } return this.ray.ray.intersectPlane(new THREE.Plane(new V3(0, 0, 1), -z), v); }
+      for (const [k, p] of Object.entries(PARED)) { if (k === 'puerta') continue; const s = k === 'izq' ? -1 : 1; if (dir.x * s <= 0) continue; const t = (p.x - s * 8 - o.x) / dir.x; if (t <= 0) continue; const h = o.clone().addScaledVector(dir, t); if (h.y > 80 && h.y < 700 && h.z > 100 && h.z < 385) return new V3(k === 'izq' ? 20 - h.z : h.z - 20 + this.enc.w, h.y, 8); }
+      const q = new V3(); if (this.ray.ray.intersectPlane(new THREE.Plane(new V3(0, 0, 1), -z - DZ), q) && q.x >= PUERTA_X && q.x <= this.enc.w) return q; } return this.ray.ray.intersectPlane(new THREE.Plane(new V3(0, 0, 1), -z), v); }
   proyectar(k) { const t = this.terms.find(t => t.k === k); if (!t) return null; const b = this.r.domElement.getBoundingClientRect(), q = t.v.clone().project(this.cam); return { x: (q.x + 1) / 2 * b.width + b.left, y: (1 - q.y) / 2 * b.height + b.top }; }
   fantasma(c, it, mallas) { if (this.fa) { this.sc.remove(this.fa); this.fa = null; } if (c) { const g = modelo(c, it, mallas), m = new THREE.MeshBasicMaterial({ color: '#1240e0', transparent: true, opacity: .45, depthWrite: false }); g.traverse(o => { if (o.isMesh) { o.material = m; o.castShadow = false; } }); g.visible = false; this.fa = g; this.famat = m; this.sc.add(g); } this.pintar(); }
   moverFantasma(p, ok) { if (!this.fa) return; this.fa.visible = !!p; if (p) { const l = this.lado(p.x); this.fa.position.copy(this.plegar(new V3(p.x, p.y, p.z))); this.fa.rotation.y = l ? PARED[l].giro : 0; } this.famat.color.set(ok ? '#1240e0' : '#d2232a'); this.pintar(); }
