@@ -51,5 +51,15 @@ export function montarOmniCore(P, cat) {
   for (const [ref, tag, rail, x] of [['omnix102', 'X102', puerta, 815], ['dsqc1042', 'IOS-01', puerta, 854], ['dsqc1030', 'IO-01', puerta, 889], ['dsqc1102', 'PS-01', fuente, 500]]) if (cat.get(ref)) P.items.push({ id: id(), ref, tag, o: {}, rail: rail.id, x });
   P.items.push({ id: id(), ref: 'omniq0', tag: 'Q0', o: {}, x: 727, y: 648 });
   P.items.push({ id: id(), ref: 'dsqc1095', tag: 'MC-01', o: {}, x: 1006, y: 262 });
+  placasLaterales(P);
   return P;
+}
+
+// Placas laterales internas del OmniCore, dibujadas abatidas a cada lado para montar riel DIN en ellas.
+// Van fuera de 0..w para no mover nada de los tableros ya armados. Devuelve true si las agregó.
+export function placasLaterales(P) {
+  if (P.enc?.tipo !== 'omnicore' || P.enc.lat) return false;
+  P.enc.lat = true; const pre = P.maq?.id || 'o';
+  [-325, P.enc.w + 55].forEach((x, i) => [520, 300].forEach((y, j) => P.rails.push({ id: `${pre}_lat${i}${j}`, x, y, len: 270 })));
+  return true;
 }

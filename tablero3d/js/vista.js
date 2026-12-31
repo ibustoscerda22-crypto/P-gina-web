@@ -38,7 +38,7 @@ export class Vista {
   encuadrar(cual = 'iso') {
     this.ultima = cual; const e = this.enc || { w: 600, h: 600, d: 250 }, campo = this.hayCampo, y0 = campo ? FIELDY - 60 : e.tipo === 'omnicore' ? -200 : -40, y1 = e.h + 110, c = new V3(e.w / 2, (y0 + y1) / 2, cual === 'iso' ? e.d * .3 : 0), dir = cual === 'iso' ? new V3(.42, .2, 1) : new V3(0, 0, 1); dir.normalize();
     if (!this.host.clientWidth) { this.reencuadrar = cual; return; } this.reencuadrar = null;
-    const t = Math.tan(this.cam.fov * Math.PI / 360), m = cual === 'iso' ? 1.14 : 1.04, dist = Math.max((y1 - y0) / 2 / t, (e.w + 90 + (cual === 'iso' ? e.d * .6 : 0)) / 2 / t / this.cam.aspect) * m + e.d * .6; this.ct.target.copy(c); this.cam.position.copy(c).addScaledVector(dir, dist); this.ct.update(); this.pintar();
+    const t = Math.tan(this.cam.fov * Math.PI / 360), m = cual === 'iso' ? 1.14 : 1.04, dist = Math.max((y1 - y0) / 2 / t, (e.w + 90 + (e.lat ? 700 : 0) + (cual === 'iso' ? e.d * .6 : 0)) / 2 / t / this.cam.aspect) * m + e.d * .6; this.ct.target.copy(c); this.cam.position.copy(c).addScaledVector(dir, dist); this.ct.update(); this.pintar();
   }
   limpiar() { this.raiz.traverse(m => { m.geometry?.dispose(); if (m.userData.eti) m.material.dispose(); if (m.isInstancedMesh) m.dispose(); }); this.raiz.clear(); }
   construir(P, cat, A, R, o) { // o: {sel, puerta, tapas, cables, bornes, inicio, mallas}

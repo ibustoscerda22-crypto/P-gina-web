@@ -186,5 +186,9 @@ console.log('OK');
   { const c = cat.get('dsqc1095'), T = (await import('../js/electrico.js')).localTerms(c), s = T.filter(t => /^X1[45]:/.test(t.id)); assert.equal(s.length, 34); // cadena de seguridad K5
     for (const a of s) for (const b of s) if (a !== b) assert(Math.hypot(a.x - b.x, a.y - b.y) > 2, `${a.id} y ${b.id} se pisan`);
     for (const t of T) assert(Math.abs(t.x) <= c.w / 2 && Math.abs(t.y) <= c.h / 2, `borne fuera ${t.id}`); }
+  { const { placasLaterales } = await import('../js/maquina.js'); assert.equal(P.rails.length, 6); assert(!placasLaterales(P), 'no las duplica');
+    const izq = P.rails[2], der = P.rails[4]; assert(izq.x + izq.len < 0 && der.x > P.enc.w, 'placas fuera del gabinete');
+    for (const [r, id] of [[izq, 'z1'], [der, 'z2']]) { const c = cat.get('dsqc1030'), x = encajar(P, cat, r, c.w, r.x + 60); assert(x !== null); P.items.push({ id, ref: c.id, tag: id, o: {}, x, y: r.y, rail: r.id }); }
+    P.wires = [{ id: 'w3', a: 'z1|24V ', b: 'z2|0V ' }]; const R2 = rutear(P, cat), m = revisar(P, cat, analizar(P, cat), R2); assert(!m.some(v => /sobresale|encima|choca/.test(v.msg)), m.map(v => v.msg).join(' / ')); assert(R2.rutas.get('w3')); }
   console.log('OmniCore OK');
 }

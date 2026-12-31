@@ -1,6 +1,6 @@
 // Interfaz del diseñador: estado del proyecto, edición, paneles, listas, plano y guardado.
 import { BASE, Catalogo, conGiro, CATS, MM, COL, GABS, FTEMP, TERMINALES, POTNOM, codigo, corriente, rating, sinCodigo } from './catalogo.js';
-import { unirTableros, rutearMaquina, montarControlador, montarOmniCore } from './maquina.js';
+import { unirTableros, rutearMaquina, montarControlador, montarOmniCore, placasLaterales } from './maquina.js';
 import { reservar, cambiarEquipo, estorban, hacerEspacio, K, unK, nomItem, analizar, rutear, revisar, encajar, nuevoTag, estructura, seccionPara, colorDe, marcar, marcasSerie, porBornera, sinBornera, filaDePuente, tiraPuente, ponerPuente, soltarPuentes, RIELES } from './electrico.js';
 import { materiales, punteras, listaCables, listaMarcas, leerBOM, clasificar, csv, MARCAS_CABLE } from './bom.js';
 import { plano, aSVG, aPDF, aDXF, juntas } from './plano.js';
@@ -42,7 +42,7 @@ function recalcular() { autos(); R = rutear(P, cat); REV = revisar(P, cat, A, R)
 function commit(f, que) { hist.push(JSON.stringify(P)); if (hist.length > 80) hist.shift(); fut = []; f(); if (sel && !existe(sel)) sel = null; recalcular(); guardar(); if (que) { const t = typeof que === 'function' ? que() : que; if (t) aviso(t); } }
 const existe = s => s.t === 'item' ? IT(s.id) : s.t === 'wire' ? P.wires.some(w => w.id === s.id) : s.t === 'rail' ? P.rails.some(w => w.id === s.id) : P.ducts.some(w => w.id === s.id);
 function mover(de, a) { if (!de.length) return; a.push(JSON.stringify(P)); P = JSON.parse(de.pop()); if (sel && !existe(sel)) sel = null; if (modo?.t === 'cable') modo.a = null; recalcular(); guardar(); }
-function abrir(p, id) { if (tG) { clearTimeout(tG); volcar(); } vT = 0; P = p; P.bom ||= []; pid = id; hist = []; fut = []; sel = null; modo = null; folio = 0; recalcular(); vista?.encuadrar('iso'); }
+function abrir(p, id) { if (tG) { clearTimeout(tG); volcar(); } vT = 0; P = p; P.bom ||= []; placasLaterales(P); pid = id; hist = []; fut = []; sel = null; modo = null; folio = 0; recalcular(); vista?.encuadrar('iso'); }
 
 /* ---------- guardado ---------- */
 let tG = 0, vT = 0, escribiendo = false, pend = false; const LS = 'tablero3d:';
@@ -59,7 +59,7 @@ async function volcar() {
 /* el tablero abierto cambió fuera de esta página: se carga lo nuevo y Deshacer vuelve a lo anterior */
 function alDia() {
   const q = pid && proyectos.find(p => p.id === pid); if (!q || !(q.t > vT) || tG || escribiendo) return; const antes = JSON.stringify(P); vT = q.t; if (q.json === antes) return;
-  let n; try { n = JSON.parse(q.json); } catch { return; } hist.push(antes); fut = []; P = n; P.bom ||= []; if (sel && !existe(sel)) sel = null; modo = null; recalcular(); est('Guardado'); aviso('Cargué la versión más nueva de este tablero. Con Deshacer vuelves a la anterior.', 6000);
+  let n; try { n = JSON.parse(q.json); } catch { return; } hist.push(antes); fut = []; P = n; P.bom ||= []; placasLaterales(P); if (sel && !existe(sel)) sel = null; modo = null; recalcular(); est('Guardado'); aviso('Cargué la versión más nueva de este tablero. Con Deshacer vuelves a la anterior.', 6000);
 }
 const locales = () => { const o = []; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith(LS + 'p')) o.push({ id: k.slice(LS.length), ...JSON.parse(localStorage.getItem(k)) }); } } catch { } return o.sort((a, b) => b.t - a.t); };
 async function bajar(filename, data) { // solo entrega si el usuario acepta
