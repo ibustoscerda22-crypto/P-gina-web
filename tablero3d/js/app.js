@@ -1,6 +1,7 @@
 // Interfaz del diseñador: estado del proyecto, edición, paneles, listas, plano y guardado.
 import { BASE, CATS, MM, COL, GABS, FTEMP, TERMINALES, POTNOM, codigo, corriente, rating, sinCodigo } from './catalogo.js';
-import { cambiarEquipo, estorban, hacerEspacio, K, unK, nomItem, analizar, rutear, revisar, encajar, nuevoTag, estructura, seccionPara, colorDe, marcar, marcasSerie, porBornera, sinBornera, filaDePuente, tiraPuente, ponerPuente, soltarPuentes, RIELES } from './electrico.js';
+import { unirTableros, rutearMaquina } from './maquina.js';
+import { reservar, cambiarEquipo, estorban, hacerEspacio, K, unK, nomItem, analizar, rutear, revisar, encajar, nuevoTag, estructura, seccionPara, colorDe, marcar, marcasSerie, porBornera, sinBornera, filaDePuente, tiraPuente, ponerPuente, soltarPuentes, RIELES } from './electrico.js';
 import { materiales, punteras, listaCables, listaMarcas, leerBOM, clasificar, csv, MARCAS_CABLE } from './bom.js';
 import { plano, aSVG, aPDF, aDXF, juntas } from './plano.js';
 import { leerRotulo } from './rotulo.js';
@@ -28,6 +29,8 @@ const aguasAbajo = (w, n) => { // sin protección aguas arriba manda el equipo q
   const In = i => { const c = C(i); return c?.power && corriente(c, i.o) || 0; }, e = [w.a, w.b].map(k => In(IT(unK(k)[0]))).filter(Boolean); return e.length ? Math.min(...e) : Math.max(0, ...[...n.items].map(i => In(IT(i)))); };
 function autos() { // sección y color automáticos según la red a la que quedó conectado cada cable
   A = analizar(P, cat);
+  const M = maquina(); reservar(M ? M.partes.filter(p => p.maq.orden !== P.maq.orden).flatMap(p => p.items.map(i => i.tag)) : []);
+  if (M) { const AM = analizar(M, cat); for (const n of A.nets.values()) n.label = AM.netOf(n.keys[0])?.label ?? n.label; } // marcas seguidas en toda la máquina
   for (const w of P.wires) {
     const n = A.netOf(w.a); if (!n) continue; if (w.ac) w.color = colorDe(n.pot);
     if (w.am) { const ca = [w.a, w.b].map(k => C(IT(unK(k)[0]))), ps = ca.find(c => c?.kind === 'psu'), dc = ['+24', '0V', 'S', 'ASi+', 'ASi-'].includes(n.pot); w.mm = n.pot === 'PE' ? 2.5 : dc ? (ps && n.pot !== 'S' ? seccionPara(ps.amp, P.temp, 1.5) : seccionPara(n.prot, P.temp, .75) || .75) : seccionPara(n.prot || aguasAbajo(w, n), P.temp, 1.5) || 2.5; }
@@ -264,17 +267,25 @@ let saltar = false;
 function panelMovil(k) { panel = k; for (const p of ['cat', 'prop']) { $('#' + p).classList.toggle('abierto', p === k); $('#pie-' + p).setAttribute('aria-pressed', p === k); } fotos(); }
 
 /* ---------- plano ---------- */
-const hacerPlano = () => hojas ||= plano(P, cat, A, R, hoy(), T);
-const hacerQET = () => aCompact(P, cat, A, hacerPlano(), { rotulo: T?.xml || '', simbolos: S, fecha: hoy() });
+// en una máquina de varios tableros el plano es uno solo, con todos
+function maquina() {
+  const m = P.maq; if (!m) return null;
+  const l = proyectos.filter(p => p.maq?.id === m.id && p.id !== pid).map(p => { try { return JSON.parse(p.json); } catch { return null; } }).filter(p => p?.maq);
+  return l.length ? unirTableros([...l, P].sort((a, b) => a.maq.orden - b.maq.orden), MAQS[m.tipo]?.nom) : null;
+}
+let PM = null;
+function paraPlano() { const M = maquina(); return PM = M ? { P: M, A: analizar(M, cat), R: rutearMaquina(M, cat) } : { P, A, R }; }
+const hacerPlano = () => { if (!hojas) { const q = paraPlano(); hojas = plano(q.P, cat, q.A, q.R, hoy(), T); } return hojas; };
+const hacerQET = () => { const h = hacerPlano(); return aCompact(PM.P, cat, PM.A, h, { rotulo: T?.xml || '', simbolos: S, fecha: hoy() }); };
 // lo que se ve y se descarga: con los símbolos de la empresa sale del mismo .qet; sin ellos, el plano genérico
 function salida() {
   const h = hacerPlano(); if (!S) return h;
-  try { return h.qet ||= qetAHojas(hacerQET().xml, P, { rotulo: T, fecha: hoy() }); } catch (e) { console.error(e); return h; }
+  try { return h.qet ||= qetAHojas(hacerQET().xml, PM.P, { rotulo: T, fecha: hoy() }); } catch (e) { console.error(e); return h; }
 }
 function pintarPlano() {
-  const el = $('#v-plano'); if (!P.items.length) { el.innerHTML = '<div class="hoja"><h2>Plano eléctrico</h2><p class="nota">El plano se dibuja solo a partir del tablero. Pon componentes y conéctalos para verlo aquí.</p></div>'; return; }
+  const el = $('#v-plano'); if (!P.items.length && !maquina()?.items.length) { el.innerHTML = '<div class="hoja"><h2>Plano eléctrico</h2><p class="nota">El plano se dibuja solo a partir del tablero. Pon componentes y conéctalos para verlo aquí.</p></div>'; return; }
   const h = salida(); folio = Math.min(folio, h.length - 1);
-  el.innerHTML = `<div class="hoja"><h2>Plano eléctrico</h2><div class="acc"><button class="bt pri" id="d-qet" data-a="bajarQET">QElectroTech</button><button class="bt" id="d-pdf" data-a="bajarPDF">PDF</button><button class="bt" id="d-dxf" data-a="bajarDXF">DXF</button><button class="bt" id="d-ant" data-a="folio" data-v="-1" ${folio ? '' : 'disabled'}>Anterior</button><select class="sel" id="d-fol" aria-label="Folio">${h.map((x, i) => opt(i, `${i + 1}. ${x.titulo}`, folio)).join('')}</select><button class="bt" id="d-sig" data-a="folio" data-v="1" ${folio < h.length - 1 ? '' : 'disabled'}>Siguiente</button><button class="bt" id="d-zm" data-a="zoom" data-v="-1" aria-label="Alejar">−</button><button class="bt" id="d-zp" data-a="zoom" data-v="1" aria-label="Acercar">+</button></div><div class="papel" id="papel"><div style="width:${zoom * 100}%">${aSVG(h[folio])}</div></div><p class="nota">El archivo de QElectroTech baja dentro de un .zip: descomprímelo y abre el .qet. Los planos generados deben ser revisados por un profesional competente antes de fabricar.</p></div>`;
+  el.innerHTML = `<div class="hoja"><h2>Plano eléctrico</h2>${PM.P.partes ? `<p class="nota">Un solo plano para los ${PM.P.partes.length} tableros de la máquina.</p>` : ''}<div class="acc"><button class="bt pri" id="d-qet" data-a="bajarQET">QElectroTech</button><button class="bt" id="d-pdf" data-a="bajarPDF">PDF</button><button class="bt" id="d-dxf" data-a="bajarDXF">DXF</button><button class="bt" id="d-ant" data-a="folio" data-v="-1" ${folio ? '' : 'disabled'}>Anterior</button><select class="sel" id="d-fol" aria-label="Folio">${h.map((x, i) => opt(i, `${i + 1}. ${x.titulo}`, folio)).join('')}</select><button class="bt" id="d-sig" data-a="folio" data-v="1" ${folio < h.length - 1 ? '' : 'disabled'}>Siguiente</button><button class="bt" id="d-zm" data-a="zoom" data-v="-1" aria-label="Alejar">−</button><button class="bt" id="d-zp" data-a="zoom" data-v="1" aria-label="Acercar">+</button></div><div class="papel" id="papel"><div style="width:${zoom * 100}%">${aSVG(h[folio])}</div></div><p class="nota">El archivo de QElectroTech baja dentro de un .zip: descomprímelo y abre el .qet. Los planos generados deben ser revisados por un profesional competente antes de fabricar.</p></div>`;
 }
 /* ---------- listas ---------- */
 const LIS = { mat: ['Materiales', ['Sección', 'Descripción', 'Marca', 'Código', 'Cantidad', 'Unidad', 'Etiquetas'], () => materiales(P, cat, A, R).map(m => [m.sec, m.desc, m.marca, m.cod, m.cant, m.un, m.tags.filter(Boolean).join(', ')])], cab: ['Conductores', ['Marca', 'Potencial', 'Desde', 'Borne', 'Hasta', 'Borne', 'mm²', 'Color', 'Largo mm', 'Terminal 1', 'Terminal 2', 'Cable'], () => listaCables(P, cat, A, R).map(c => [c.num, c.pot, c.de, c.bde, c.a, c.ba, c.mm, c.color, c.largo, c.fa, c.fb, c.cable])], mar: ['Marcas', ['Marca', 'Cantidad', 'Sección mm²', 'Potencial', 'Va en'], () => listaMarcas(P, A).map(m => [m.marca, m.cant, m.mm, m.pot, m.en])], fer: ['Punteras', ['Descripción', 'Sección mm²', 'Color', 'Cantidad'], () => punteras(P).map(f => [f.desc, f.mm, f.color, f.cant])] };
@@ -285,8 +296,8 @@ function pintarRev() { const S = ['Aviso', 'Revisar', 'Error']; $('#v-revision')
 
 /* ---------- máquinas: cada una se arma con varios tableros ---------- */
 const MAQS = {
-  kuka: { nom: 'Deltapack KUKA', res: '1 tablero grande y 2 pequeños', tableros: [['Tablero general', 750, 1900, 400], ['Tablero controlador 1', 715, 1080, 400], ['Tablero controlador 2', 715, 1080, 400]] },
-  abb: { nom: 'Deltapack ABB', res: '3 tableros pequeños', tableros: [['Tablero 1', 715, 1080, 400], ['Tablero 2', 715, 1080, 400], ['Tablero 3', 715, 1080, 400]] },
+  kuka: { nom: 'Deltapack KUKA', res: '1 tablero grande vertical y 2 de controlador horizontales', tableros: [['Tablero general', 750, 1900, 400], ['Tablero controlador 1', 1080, 715, 400], ['Tablero controlador 2', 1080, 715, 400]] },
+  abb: { nom: 'Deltapack ABB', res: '3 tableros pequeños horizontales (2 anchos y 1 angosto)', tableros: [['Tablero 1 (ancho)', 1251, 564, 650], ['Tablero 2 (ancho)', 1251, 564, 650], ['Tablero 3 (angosto)', 1130, 564, 650]] },
 };
 let antesMaq = '';
 function pintarMaq() {
@@ -408,7 +419,7 @@ async function nube() {
   const u = async n => { try { return await window.claude?.use?.(n) || null; } catch { return null; } }; if (!window.claude?.use) { proyectos = locales(); try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith(LS + 'aj:')) aplicarAjuste(JSON.parse(localStorage.getItem(k))); } } catch { } return; }
   u('downloads').then(x => { caps.dl = x; }); u('assets').then(x => { caps.assets = x; }); u('mcp').then(x => { caps.mcp = x; });
   const db = await u('db'); if (!db) { proyectos = locales(); return; } caps.db = db; let primera = true;
-  db.collection('proyectos').onSnapshot(s => { proyectos = s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => b.t - a.t); if (primera && !(s.metadata?.fromCache && !s.docs.length)) { primera = false; let u0; try { u0 = localStorage.getItem(LS + 'ultimo'); } catch { } const p = proyectos.find(p => p.id === u0) || proyectos[0]; if (p && !pid && !hist.length && !recuperado) try { abrir(JSON.parse(p.json), p.id); vT = p.t; est('Guardado'); } catch { } } alDia(); pintarMaq(); if (dlg.open && $('#y-nuevo')) dlgProyectos(); }, () => aviso('No se pudieron leer los proyectos guardados.'));
+  db.collection('proyectos').onSnapshot(s => { proyectos = s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => b.t - a.t); if (primera && !(s.metadata?.fromCache && !s.docs.length)) { primera = false; let u0; try { u0 = localStorage.getItem(LS + 'ultimo'); } catch { } const p = proyectos.find(p => p.id === u0) || proyectos[0]; if (p && !pid && !hist.length && !recuperado) try { abrir(JSON.parse(p.json), p.id); vT = p.t; est('Guardado'); } catch { } } alDia(); pintarMaq(); if (P.maq) { hojas = null; if (tab === 'plano') pintarPlano(); } if (dlg.open && $('#y-nuevo')) dlgProyectos(); }, () => aviso('No se pudieron leer los proyectos guardados.'));
   db.collection('ajustes').onSnapshot(async s => { const l = s.docs.map(d => d.data()); for (const a of l) aplicarAjuste(a); if (l.length) { recalcular(); if ((await Promise.all(l.map(mallaDe))).some(Boolean)) pintarSuave(); } }, () => { });
 }
 let recuperado = false;

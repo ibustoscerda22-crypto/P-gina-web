@@ -128,3 +128,14 @@ console.log('OK');
   const v = vacio(); aCompact(v, cat, analizar(v, cat), plano(v, cat, analizar(v, cat), rutear(v, cat), '01-01-2026', null), { simbolos: S, fecha: '01-01-2026' });
   assert.equal(clasificar('Toma corriente 3 polos RIEL DIN EO-L/UT/SH 804132').ref, 'enchph');
 }
+// máquina de tres tableros: un solo plano, sin etiquetas repetidas entre tableros
+{
+  const { unirTableros: unir, rutearMaquina } = await import('../js/maquina.js'), { plano } = await import('../js/plano.js');
+  const partes = [0, 1, 2].map(k => { const p = ejemplo(cat); p.maq = { id: 'm', tipo: 'kuka', orden: k, tablero: `T${k + 1}` }; p.items = p.items.map(i => ({ ...i, id: `${k}${i.id}`, ...(i.pte ? { pte: `${k}${i.pte}` } : {}) })); p.wires = p.wires.map(w => ({ ...w, id: `${k}${w.id}`, a: `${k}${w.a}`, b: `${k}${w.b}` })); return p; });
+  const M = unir(partes, 'Máquina'), tags = M.partes.map(p => new Set(p.items.map(i => i.tag).filter(Boolean)));
+  for (const t of tags[1]) assert(!tags[0].has(t), 'repetida ' + t); for (const t of tags[2]) assert(!tags[0].has(t) && !tags[1].has(t), 'repetida ' + t);
+  const A = analizar(M, cat), R = rutearMaquina(M, cat), H = plano(M, cat, A, R, '2026-01-01', null);
+  assert.equal(R.rutas.size, M.wires.length); assert.equal(H.filter(h => /placa de montaje/.test(h.titulo)).length, 3); assert.equal(H.filter(h => h.titulo === 'Portada').length, 1);
+  assert.equal(materiales(M, cat, A, R).filter(m => m.sec === 'Gabinete').reduce((s, m) => s + m.cant, 0), 3);
+  console.log('máquina OK', H.length, 'folios');
+}

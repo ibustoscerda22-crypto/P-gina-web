@@ -226,8 +226,10 @@ export function encajar(P, cat, rail, w, x, sin) {
     if (!best || Math.abs(c - x) < Math.abs(best - x)) best = c;
   } return best;
 }
+let reservadas = [];
+export const reservar = l => { reservadas = l; }; // etiquetas ya usadas en los otros tableros de la misma máquina
 export function nuevoTag(P, cat, c) {
-  if (!c.prefix) return ''; const s = new Set(P.items.map(i => i.tag)); const f = n => ['PLC', 'HMI'].includes(c.prefix) ? `${c.prefix}-${String(n).padStart(2, '0')}` : ['X', 'PTFX'].includes(c.prefix) ? `${c.prefix}-${String(n).padStart(3, '0')}` : `${c.prefix}-${String(n).padStart(2, '0')}`;
+  if (!c.prefix) return ''; const s = new Set([...P.items.map(i => i.tag), ...reservadas]); const f = n => ['PLC', 'HMI'].includes(c.prefix) ? `${c.prefix}-${String(n).padStart(2, '0')}` : ['X', 'PTFX'].includes(c.prefix) ? `${c.prefix}-${String(n).padStart(3, '0')}` : `${c.prefix}-${String(n).padStart(2, '0')}`;
   let n = 1; while (s.has(f(n))) n++; return f(n);
 }
 /* rieles y canaletas que pisa un equipo atornillado a la placa */
