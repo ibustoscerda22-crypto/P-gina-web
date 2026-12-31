@@ -55,11 +55,12 @@ export function montarOmniCore(P, cat) {
   return P;
 }
 
-// Placas laterales internas del OmniCore, dibujadas abatidas a cada lado para montar riel DIN en ellas.
-// Van fuera de 0..w para no mover nada de los tableros ya armados. Devuelve true si las agregó.
+// Paredes laterales internas del OmniCore. En la lógica del tablero van «abatidas» a cada lado, fuera de 0..w;
+// vista.js las pliega sobre la pared real. u mide el fondo: z = 20 - u a la izquierda y u + 20 - w a la derecha.
 export function placasLaterales(P) {
-  if (P.enc?.tipo !== 'omnicore' || P.enc.lat) return false;
-  P.enc.lat = true; const pre = P.maq?.id || 'o';
-  [-325, P.enc.w + 55].forEach((x, i) => [520, 300].forEach((y, j) => P.rails.push({ id: `${pre}_lat${i}${j}`, x, y, len: 270 })));
-  return true;
+  if (P.enc?.tipo !== 'omnicore' || P.enc.lat === 2) return false;
+  const pre = P.maq?.id || 'o', x = [-340, P.enc.w + 115], L = 225;
+  if (P.enc.lat) for (const r of P.rails) { const i = r.id.match(/_lat([01])\d$/)?.[1]; if (i === undefined) continue; for (const it of P.items) if (it.rail === r.id) it.x += x[i] - r.x; r.x = x[i]; r.len = L; } // versión de placas aparte
+  else x.forEach((u, i) => [590, 420, 250].forEach((y, j) => P.rails.push({ id: `${pre}_lat${i}${j}`, x: u, y, len: L })));
+  P.enc.lat = 2; return true;
 }
