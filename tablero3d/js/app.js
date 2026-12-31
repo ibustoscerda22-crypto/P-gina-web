@@ -47,7 +47,7 @@ function guardar() { est('Sin guardar'); clearTimeout(tG); tG = setTimeout(volca
 async function volcar() {
   tG = 0; if (escribiendo) { pend = true; return; } escribiendo = true;
   if (pid && caps.db) { const q = proyectos.find(p => p.id === pid); if (q && vT && q.t > vT && q.json !== JSON.stringify(P)) { pid = null; P.name += ' (copia)'; pintarTodo(); aviso('Este tablero cambió en otro lugar mientras lo editabas. Guardé lo tuyo como copia para no perder nada.', 8000); } }
-  pid ||= nid('p'); const id = pid, d = { name: P.name, n: P.items.length, t: Date.now(), json: JSON.stringify(P) }; vT = d.t;
+  pid ||= nid('p'); const id = pid, d = { name: P.name, n: P.items.length, t: Date.now(), json: JSON.stringify(P), ...(P.maq ? { maq: P.maq } : {}) }; vT = d.t;
   try { if (caps.db) await caps.db.doc('proyectos/' + id).set(d); else { localStorage.setItem(LS + id, JSON.stringify(d)); proyectos = locales(); } try { localStorage.setItem(LS + 'ultimo', id); } catch { } est('Guardado'); }
   catch (e) { est('No se guardó'); aviso('No se pudo guardar: ' + (e?.message || 'error desconocido') + '. Descarga el proyecto como respaldo desde el menú Proyectos.', 8000); }
   escribiendo = false; if (pend) { pend = false; volcar(); }
@@ -67,7 +67,7 @@ const nomArch = s => (P.rot.plano || P.name || 'tablero').normalize('NFD').repla
 /* ---------- pintado ---------- */
 const TABS = [['tablero', 'Tablero'], ['plano', 'Plano'], ['listas', 'Listas'], ['revision', 'Revisión']];
 function pintarTodo() {
-  document.title = 'Diseñador de tableros 3D'; $('#nombre-proyecto').textContent = P.name; $('#btn-deshacer').disabled = !hist.length; $('#btn-rehacer').disabled = !fut.length;
+  document.title = 'Diseñador de tableros 3D'; pintarMaq(); $('#nombre-proyecto').textContent = P.name; $('#btn-deshacer').disabled = !hist.length; $('#btn-rehacer').disabled = !fut.length;
   const g = REV.filter(r => r.sev > 0).length; $('#tabs').innerHTML = TABS.map(([k, t]) => `<button role="tab" id="tab-${k}" data-a="tab" data-v="${k}" aria-selected="${tab === k}">${t}${k === 'revision' && g ? `<b>${g}</b>` : ''}</button>`).join('');
   for (const [k] of TABS) $('#v-' + k).hidden = k !== tab; $('.pie').classList.toggle('no', tab !== 'tablero');
   if (tab === 'tablero') { pintar3D(); pintarCat(); pintarProp(); pintarHerr(); pintarModo(); } else if (tab === 'plano') pintarPlano(); else if (tab === 'listas') pintarListas(); else pintarRev();
@@ -283,6 +283,30 @@ function pintarListas() {
 }
 function pintarRev() { const S = ['Aviso', 'Revisar', 'Error']; $('#v-revision').innerHTML = `<div class="hoja"><h2>Revisión</h2><p class="nota">Comprueba cortocircuitos entre potenciales, secciones, tierras, alimentaciones, choques y llenado de canaletas. Ayuda a encontrar errores, pero no reemplaza la revisión de un profesional.</p>${REV.length ? `<ul class="rev">${REV.map((r, i) => `<li><button data-a="irRev" data-v="${i}" id="rv-${i}"><b class="s${r.sev}">${S[r.sev]}</b><span>${esc(r.msg)}</span></button></li>`).join('')}</ul>${sinBornera(P, cat).length ? '<p><button class="bt pri" id="rv-born" data-a="bornear">Pasar por bornera lo que va a terreno</button></p>' : ''}` : P.items.length ? '<p>Sin observaciones en lo que la app revisa.</p>' : '<p>El tablero está vacío.</p>'}</div>`; }
 
+/* ---------- máquinas: cada una se arma con varios tableros ---------- */
+const MAQS = {
+  kuka: { nom: 'Deltapack KUKA', res: '1 tablero grande y 2 pequeños', tableros: [['Tablero general', 750, 1900, 400], ['Tablero controlador 1', 715, 1080, 400], ['Tablero controlador 2', 715, 1080, 400]] },
+  abb: { nom: 'Deltapack ABB', res: '3 tableros pequeños', tableros: [['Tablero 1', 715, 1080, 400], ['Tablero 2', 715, 1080, 400], ['Tablero 3', 715, 1080, 400]] },
+};
+let antesMaq = '';
+function pintarMaq() {
+  const m = P.maq, l = m ? proyectos.filter(p => p.maq?.id === m.id && p.id !== pid).map(p => ({ ...p.maq, id: p.id })) : []; if (m) l.push({ ...m, id: pid, abierto: true });
+  l.sort((a, b) => a.orden - b.orden);
+  const h = (m ? `<b>${esc(MAQS[m.tipo]?.nom || 'Máquina')}</b>` + l.map((t, i) => `<button class="bt" id="mq-${i}" data-a="verTablero" data-v="${esc(t.id || '')}" aria-pressed="${!!t.abierto}">${esc(t.tablero)}</button>`).join('') : '') + '<button class="bt" id="mq-mas" data-a="masMaq" aria-haspopup="dialog">+ Máquina</button>';
+  if (h !== antesMaq) $('#maq').innerHTML = antesMaq = h;
+}
+function dlgMaq() {
+  abrirD(`<h2 id="dlg-t">¿Para qué máquina es?</h2><p class="nota">Se crean sus tableros vacíos, para que los armes. Las medidas se pueden cambiar en cada uno.</p><div class="fila">${Object.entries(MAQS).map(([k, m]) => `<button class="bt pri" id="mq-${k}" data-a="crearMaq" data-v="${k}">${m.nom}<br><small>${m.res}</small></button>`).join('')}</div><div class="fila"><button class="bt" data-a="cerrar">Cancelar</button></div>`);
+}
+async function crearMaq(tipo) {
+  const M = MAQS[tipo], mid = nid('m'); cerrar(); if (tG) { clearTimeout(tG); await volcar(); }
+  const nuevos = M.tableros.map(([tablero, w, h, d], orden) => { const p = vacio(w, h, d); p.name = `${M.nom} · ${tablero}`; p.maq = { id: mid, tipo, orden, tablero }; return { p, id: nid('p') }; });
+  try {
+    for (const { p, id } of nuevos) { const d = { name: p.name, n: 0, t: Date.now(), json: JSON.stringify(p), maq: p.maq }; if (caps.db) await caps.db.doc('proyectos/' + id).set(d); else localStorage.setItem(LS + id, JSON.stringify(d)); if (!proyectos.some(q => q.id === id)) proyectos.push({ id, ...d }); }
+  } catch (e) { aviso('No se pudieron crear los tableros: ' + (e?.message || 'error desconocido'), 8000); return; }
+  X.abrirP(nuevos[0].id); tab = 'tablero'; panelMovil(null); pintarTodo();
+}
+
 /* ---------- diálogos ---------- */
 const dlg = $('#dlg'); let cerrarD = null; const abrirD = (h, fin) => { cerrarD?.(); cerrarD = fin || null; dlg.innerHTML = h; if (!dlg.open) dlg.showModal(); }; const cerrar = () => dlg.close(); dlg.addEventListener('close', () => { cerrarD?.(); cerrarD = null; dlg.innerHTML = ''; });
 function dlgProyectos(borrar) {
@@ -353,7 +377,7 @@ const X = {
   irRev: v => { sel = REV[v].sel; tab = 'tablero'; if (sel?.t === 'item' && C(IT(sel.id))?.mount === 'door') op.puerta = 'transparente'; pintarTodo(); panelMovil('prop'); }, folio: v => { folio += +v; pintarPlano(); }, zoom: v => { zoom = Math.min(4, Math.max(1, zoom + +v * .5)); pintarPlano(); }, lista: v => { lista = v; pintarListas(); },
   bajarPDF: (v, b) => ocupado(b, async () => { const J = await jspdf(); await bajar(nomArch('.pdf'), aPDF(salida(), J).output('blob')); }), bajarDXF: (v, b) => ocupado(b, () => bajar(nomArch('-DXF.zip'), zip([{ nombre: '00-Plano-completo.dxf', datos: aDXF(juntas(salida())) }, ...salida().map((h, i) => ({ nombre: `${String(i + 1).padStart(2, '0')}-${h.titulo.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w]+/g, '-')}.dxf`, datos: aDXF(h) }))]))), bajarQET: (v, b) => ocupado(b, () => bajar(nomArch('-QElectroTech.zip'), zip([{ nombre: nomArch('.qet'), datos: S ? hacerQET().xml : aQET(P, hacerPlano(), A, { rotulo: T?.xml || '', fecha: hoy() }) }]))),
   bajarCSV: () => { const [t, c, f] = LIS[lista]; bajar(nomArch(`-${t}.csv`), csv([c, ...f()])); }, bajarXLSX: (v, b) => ocupado(b, async () => { const S = await xlsx(), wb = S.utils.book_new(); for (const [t, c, f] of Object.values(LIS)) { const r = f(), ws = S.utils.aoa_to_sheet([c, ...r]); ws['!cols'] = c.map((h, i) => ({ wch: Math.min(48, Math.max(h.length, ...r.slice(0, 200).map(x => String(x[i] ?? '').length)) + 2) })); S.utils.book_append_sheet(wb, ws, t); } await bajar(nomArch('-listas.xlsx'), new Blob([S.write(wb, { type: 'array', bookType: 'xlsx' })])); }),
-  proyectos: () => dlgProyectos(), cerrar, nuevoP: () => { cerrar(); tab = 'tablero'; abrir(vacio(600, 800, 250), null); est(''); panelMovil(null); }, verEjemplo: () => { cerrar(); abrir(ej(), null); est(''); }, duplicarP: () => { cerrar(); const p = clon(P); p.name += ' (copia)'; abrir(p, null); guardar(); }, abrirP: v => { const p = proyectos.find(p => p.id === v); try { const q = JSON.parse(p.json); cerrar(); abrir(q, v); vT = p.t; est('Guardado'); try { localStorage.setItem(LS + 'ultimo', v); } catch { } } catch { aviso('Ese proyecto está dañado y no se puede abrir.'); } }, borrarP: v => dlgProyectos(v), borrarPsi: async v => { try { if (v === pid) { clearTimeout(tG); pid = null; est('Sin guardar'); } if (caps.db) await caps.db.doc('proyectos/' + v).delete(); else localStorage.removeItem(LS + v); proyectos = proyectos.filter(p => p.id !== v); dlgProyectos(); } catch (e) { aviso('No se pudo eliminar: ' + (e?.message || e)); } },
+  proyectos: () => dlgProyectos(), cerrar, nuevoP: () => { cerrar(); tab = 'tablero'; abrir(vacio(600, 800, 250), null); est(''); panelMovil(null); }, verEjemplo: () => { cerrar(); abrir(ej(), null); est(''); }, duplicarP: () => { cerrar(); const p = clon(P); p.name += ' (copia)'; delete p.maq; abrir(p, null); guardar(); }, masMaq: () => dlgMaq(), crearMaq, verTablero: v => { if (v && v !== pid) X.abrirP(v); }, abrirP: v => { const p = proyectos.find(p => p.id === v); try { const q = JSON.parse(p.json); cerrar(); abrir(q, v); vT = p.t; est('Guardado'); try { localStorage.setItem(LS + 'ultimo', v); } catch { } } catch { aviso('Ese proyecto está dañado y no se puede abrir.'); } }, borrarP: v => dlgProyectos(v), borrarPsi: async v => { try { if (v === pid) { clearTimeout(tG); pid = null; est('Sin guardar'); } if (caps.db) await caps.db.doc('proyectos/' + v).delete(); else localStorage.removeItem(LS + v); proyectos = proyectos.filter(p => p.id !== v); pintarMaq(); dlgProyectos(); } catch (e) { aviso('No se pudo eliminar: ' + (e?.message || e)); } },
   exportarP: () => bajar(nomArch('.json'), JSON.stringify(P)), importarP: () => $('#f-json').click(), bomArchivo: () => $('#f-bom').click(), bomDrive: () => dlgDrive(P.rot.proyecto || ''), driveAbrir: v => abrirDrive(drive[v]), bomQuitar: () => commit(() => { P.bom = []; P.bomNom = ''; }, 'BOM quitado')
 };
 const ej = () => { const p = ejemplo(cat); for (const w of p.wires) w.ac = true; return p; };
@@ -384,7 +408,7 @@ async function nube() {
   const u = async n => { try { return await window.claude?.use?.(n) || null; } catch { return null; } }; if (!window.claude?.use) { proyectos = locales(); try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith(LS + 'aj:')) aplicarAjuste(JSON.parse(localStorage.getItem(k))); } } catch { } return; }
   u('downloads').then(x => { caps.dl = x; }); u('assets').then(x => { caps.assets = x; }); u('mcp').then(x => { caps.mcp = x; });
   const db = await u('db'); if (!db) { proyectos = locales(); return; } caps.db = db; let primera = true;
-  db.collection('proyectos').onSnapshot(s => { proyectos = s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => b.t - a.t); if (primera && !(s.metadata?.fromCache && !s.docs.length)) { primera = false; let u0; try { u0 = localStorage.getItem(LS + 'ultimo'); } catch { } const p = proyectos.find(p => p.id === u0) || proyectos[0]; if (p && !pid && !hist.length && !recuperado) try { abrir(JSON.parse(p.json), p.id); vT = p.t; est('Guardado'); } catch { } } alDia(); if (dlg.open && $('#y-nuevo')) dlgProyectos(); }, () => aviso('No se pudieron leer los proyectos guardados.'));
+  db.collection('proyectos').onSnapshot(s => { proyectos = s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => b.t - a.t); if (primera && !(s.metadata?.fromCache && !s.docs.length)) { primera = false; let u0; try { u0 = localStorage.getItem(LS + 'ultimo'); } catch { } const p = proyectos.find(p => p.id === u0) || proyectos[0]; if (p && !pid && !hist.length && !recuperado) try { abrir(JSON.parse(p.json), p.id); vT = p.t; est('Guardado'); } catch { } } alDia(); pintarMaq(); if (dlg.open && $('#y-nuevo')) dlgProyectos(); }, () => aviso('No se pudieron leer los proyectos guardados.'));
   db.collection('ajustes').onSnapshot(async s => { const l = s.docs.map(d => d.data()); for (const a of l) aplicarAjuste(a); if (l.length) { recalcular(); if ((await Promise.all(l.map(mallaDe))).some(Boolean)) pintarSuave(); } }, () => { });
 }
 let recuperado = false;
