@@ -33,3 +33,7 @@ node test/logica.mjs
 ```
 
 La plantilla de rótulo puede usar `%{cliente}`, `%{proyecto}`, `%{plano}`, `%{rev}`, `%{rev_desc}`, `%{dibujo}`, `%{diseno}`, `%{reviso}`, `%{aprobo}` y sus fechas `%{f_...}`.
+
+## Controlador OmniCore abierto
+
+El CompactPallet usa el OmniCore V250XT como tablero, con la puerta abierta. El gabinete sale del STEP de ABB (`tools/gabinete_omnicore.py`) y las vistas interiores del plano de circuitos (`tools/omni_vistas.py`). Ambos resultados (`modelos/`, `img/`) son material del fabricante y no van al repositorio.

@@ -134,6 +134,8 @@ const B = {
     if (c.perilla) p.cil(9, 6, 0, -4, d, '#2c3036', 'z', {}, 28);
     for (const [x, y] of puertos(c)) this.rj(p, x, y, d);
   },
+  camara(p, c) { p.caja(c.w, c.h, c.d, 0, 0, 0, '#2a2e33', 2.5); p.cil(c.w * .36, 26, 0, 0, c.d, '#1b1d20', 'z', METAL, 32); p.cil(c.w * .4, 5, 0, 0, c.d + 26, '#3a3f45', 'z', METAL, 32); p.cil(c.w * .28, 1, 0, 0, c.d + 31, '#1d3550', 'z', METAL, 32); },
+  barraluz(p, c) { p.caja(c.w, c.h, c.d - 2, 0, 0, 0, '#22262b', 3); p.caja(c.w - 20, c.h - 10, 2.5, 0, 0, c.d - 2, '#f4f1dc', 1); for (const s of [-1, 1]) p.caja(8, c.h + 4, c.d * .6, s * (c.w / 2 - 4), 0, 0, '#9aa1a8', 1, METAL); },
   krc(p, c) { // KR C5 micro según las fotos de KUKA: tapa clara, costados gris hierro, conectores abajo y arriba
     const { w, h, d } = c, T = 18;
     p.caja(w - .6, h - 2, d - T, 0, 0, 0, '#585e66', 1.6); p.caja(w - .4, h, T, 0, 0, d - T, '#e2e4e6', 4);
@@ -216,8 +218,9 @@ export function modelo(c, it, mallas) {
     medio.add(dentro); medio.rotation.z = c.giro * Math.PI / 180; G.add(medio); G.userData.item = it?.id; return G;
   }
   const G = new THREE.Group(), color = it?.o?.color || '', key = claveGeo(c, color); let base = GEO.get(key); const ml = mallas.get(c.id);
-  if (!base || base.userData.ml !== ml) { if (ml) base = mallaGrupo(ml, c, it); else { const p = new Pieza(), f = c.propio ? 'libre' : c.id === 'kukaups' ? 'akku' : c.id === 'krc5micro' ? 'krc' : c.gen ? 'gen' : CUAL[c.kind] || c.kind; (B[f] || B.libre).call(B, p, c, it); base = p.grupo(); } base.userData.ml = ml; GEO.set(key, base); ZE.delete(key); }
+  if (!base || base.userData.ml !== ml) { if (ml) base = mallaGrupo(ml, c, it); else { const p = new Pieza(), f = c.forma ? c.forma : c.propio ? 'libre' : c.id === 'kukaups' ? 'akku' : c.id === 'krc5micro' ? 'krc' : c.gen ? 'gen' : CUAL[c.kind] || c.kind; (B[f] || B.libre).call(B, p, c, it); base = p.grupo(); } base.userData.ml = ml; GEO.set(key, base); ZE.delete(key); }
   G.add(base.clone()); for (const m of impresos(c, it, base, ml)) G.add(m.clone());
+  if (c.cara && !ml) { const q = lamina(c.cara, c.w - .6, c.h - .6); q.position.z = c.d + .7; G.add(q); }
   if (enPuerta(c, it?.o)) { const p = new Pieza(), x = (c.poles - 3) * 17.5; p.caja(86, 66, 34, x, 1, c.d - 32, '#23272d', 3); p.cil(14, 8, x, 1, c.d + 2, '#8b929a', 'z', METAL, 28); G.add(p.grupo()); }
   const t = it ? nomItem(it) : ''; if (t && c.kind !== 'tope') {
     const campo = c.mount === 'field', door = c.mount === 'door';
@@ -236,6 +239,17 @@ export function manilla(c, it, eje) {
   const p = new Pieza(), x = (c.poles - 3) * 17.5, y = 1; p.caja(75, 75, 6, x, y, 0, '#f2c500', 3); p.cil(27, 8, x, y, 6, '#d2232a', 'z', {}, 40); p.caja(16, 62, 24, x, y, 14, '#d2232a', 5); p.caja(2.4, 16, .5, x, y + 20, 38, '#f7f7f5', .1);
   if (eje > 0) p.caja(8, 8, eje, x, y, -eje, '#aab1b9', .5, METAL); const G = p.grupo(), l = etiqueta([nomItem(it)], 30, 10); l.position.set(x, y - 47, 1.2); G.add(l); G.userData.item = it.id; return G;
 }
+/* dibujo del fabricante pegado como cara; si la imagen no está (no va al repositorio) queda transparente */
+const CARAS = new Map();
+function lamina(url, w, h) {
+  let m = CARAS.get(url); if (!m) { m = new THREE.MeshBasicMaterial({ toneMapped: false, transparent: true, opacity: 0, depthWrite: false }); CARAS.set(url, m); if (typeof document !== 'undefined') new THREE.TextureLoader().load(url, t => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; m.map = t; m.opacity = 1; m.transparent = false; m.depthWrite = true; m.needsUpdate = true; window.dispatchEvent(new Event('textura')); }); }
+  return new THREE.Mesh(new THREE.PlaneGeometry(w, h), m);
+}
+/* el OmniCore abierto: cuerpo oficial, puerta oficial girada 180° sobre su bisagra y las dos vistas del plano */
+function omniAbierto() {
+  const G = omni('cuerpo'), p = omni('puerta'), H = 643.6; p.rotation.y = Math.PI; p.position.set(2 * H, 0, 374.5); G.add(p);
+  const a = lamina('img/omni-interior.png', 653, 882); a.position.set(-23 + 653 / 2, 762 - 882 / 2, -3); const b = lamina('img/omni-puerta.png', 659, 800); b.position.set(H + 659 / 2, 735 - 400, -3); const f = lamina('img/omni-fip.png', 653, 178); f.position.set(-23 + 653 / 2, -12, 250); f.rotation.x = Math.atan2(143, 100); G.add(a, b, f); return G;
+}
 /* ---------- estructura ---------- */
 export function riel(r) { const p = new Pieza(), L = r.len, c = '#d3d7da', t = RIELES[r.tipo] || RIELES['35x7.5'], A = t.h / 2, P = t.d, G = r.tipo === 'G32';
   p.caja(L, t.base, 1, L / 2, 0, 0, c, .1, METAL);
@@ -250,8 +264,9 @@ export function canaleta(d, tapa) {
 let OMNI = null;
 export async function cargarOmni() { if (OMNI) return false; const r = await fetch('modelos/omnicore.json'); if (!r.ok) return false; OMNI = await r.json(); return true; }
 function omni(parte, o) { const G = new THREE.Group(); for (const q of OMNI[parte]) { const p = b64(q.p, Int16Array), a = new Float32Array(p.length); for (let i = 0; i < p.length; i++) a[i] = p[i] / OMNI.k; let g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(a, 3)); g.setIndex(new THREE.BufferAttribute(b64(q.i, Uint32Array), 1)); g = g.toNonIndexed(); g.computeVertexNormals(); const m = new THREE.Mesh(g, mat(q.c, { side: THREE.DoubleSide, roughness: .55, ...o })); m.castShadow = !o; m.receiveShadow = true; G.add(m); } return G; }
-export function gabinete(e) { if (e.tipo === 'omnicore' && OMNI) return omni('cuerpo'); const p = new Pieza(), { w, h, d } = e, t = 1.8, z0 = -16, c = '#cbd0cc'; p.caja(w + 60, h + 60, t, w / 2, h / 2, z0, c, .1); for (const s of [0, 1]) { p.caja(t, h + 60, d, s ? w + 30 : -30, h / 2, z0, c, .1); p.caja(w + 60, t, d, w / 2, s ? h + 30 : -30, z0, c, .1); p.caja(12, h + 60, t, s ? w + 24 : -24, h / 2, z0 + d - t, c, .1); p.caja(w + 60, 12, t, w / 2, s ? h + 24 : -24, z0 + d - t, c, .1); } for (const x of [20, w - 20]) for (const y of [20, h - 20]) p.cil(5, 3, x, y, 0, '#7d848c', 'z', METAL, 6); const g = p.grupo(); g.traverse(m => { m.castShadow = false; }); return g; }
+export function gabinete(e) { if (e.tipo === 'omnicore' && OMNI) return e.abierto ? omniAbierto() : omni('cuerpo'); const p = new Pieza(), { w, h, d } = e, t = 1.8, z0 = -16, c = '#cbd0cc'; p.caja(w + 60, h + 60, t, w / 2, h / 2, z0, c, .1); for (const s of [0, 1]) { p.caja(t, h + 60, d, s ? w + 30 : -30, h / 2, z0, c, .1); p.caja(w + 60, t, d, w / 2, s ? h + 30 : -30, z0, c, .1); p.caja(12, h + 60, t, s ? w + 24 : -24, h / 2, z0 + d - t, c, .1); p.caja(w + 60, 12, t, w / 2, s ? h + 24 : -24, z0 + d - t, c, .1); } for (const x of [20, w - 20]) for (const y of [20, h - 20]) p.cil(5, 3, x, y, 0, '#7d848c', 'z', METAL, 6); const g = p.grupo(); g.traverse(m => { m.castShadow = false; }); return g; }
 export function puerta(e, modo) { // puerta de una hoja con burlete perimetral y dos cerraduras de un cuarto de vuelta
+  if (e.abierto) return new THREE.Group();
   if (e.tipo === 'omnicore' && OMNI) { const g = new THREE.Group(), q = omni('puerta', modo === 'cerrada' ? undefined : { transparent: true, opacity: .16, depthWrite: false }); q.position.z = 9 - e.d; g.add(q); return g; } // vista.js la corre a d-9
   const g = new THREE.Group(), m = new THREE.Mesh(new RoundedBoxGeometry(e.w + 60, e.h + 60, 14, 2, 4), mat('#cbd0cc', modo === 'cerrada' ? {} : { transparent: true, opacity: .16, depthWrite: false })); m.position.set(e.w / 2, e.h / 2, 0); m.renderOrder = 4; g.add(m);
   const p = new Pieza(); for (const y of [e.h * .2, e.h * .8]) { p.cil(13, 4, e.w + 8, y, 7, '#2b3038'); p.cil(9, 3, e.w + 8, y, 11, '#14161a'); p.caja(3, 11, 1.5, e.w + 8, y, 14, '#8b9299', .1); }
