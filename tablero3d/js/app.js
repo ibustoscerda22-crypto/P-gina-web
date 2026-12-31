@@ -1,6 +1,6 @@
 // Interfaz del diseñador: estado del proyecto, edición, paneles, listas, plano y guardado.
 import { BASE, CATS, MM, COL, GABS, FTEMP, TERMINALES, POTNOM, codigo, corriente, rating, sinCodigo } from './catalogo.js';
-import { unirTableros, rutearMaquina } from './maquina.js';
+import { unirTableros, rutearMaquina, montarControlador } from './maquina.js';
 import { reservar, cambiarEquipo, estorban, hacerEspacio, K, unK, nomItem, analizar, rutear, revisar, encajar, nuevoTag, estructura, seccionPara, colorDe, marcar, marcasSerie, porBornera, sinBornera, filaDePuente, tiraPuente, ponerPuente, soltarPuentes, RIELES } from './electrico.js';
 import { materiales, punteras, listaCables, listaMarcas, leerBOM, clasificar, csv, MARCAS_CABLE } from './bom.js';
 import { plano, aSVG, aPDF, aDXF, juntas } from './plano.js';
@@ -296,7 +296,7 @@ function pintarRev() { const S = ['Aviso', 'Revisar', 'Error']; $('#v-revision')
 
 /* ---------- máquinas: cada una se arma con varios tableros ---------- */
 const MAQS = {
-  kuka: { nom: 'Deltapack KUKA', res: '1 tablero grande vertical y 2 de controlador horizontales', tableros: [['Tablero general', 750, 1900, 400], ['Tablero controlador 1', 1080, 715, 400], ['Tablero controlador 2', 1080, 715, 400]] },
+  kuka: { nom: 'Deltapack KUKA', res: '1 tablero grande vertical y 2 de controlador horizontales, con KR C5 micro y acumulador a la derecha', tableros: [['Tablero general', 750, 1900, 400], ['Tablero controlador 1', 1080, 715, 400], ['Tablero controlador 2', 1080, 715, 400]] },
   abb: { nom: 'Deltapack ABB', res: '3 tableros pequeños horizontales (2 anchos y 1 angosto)', tableros: [['Tablero 1 (ancho)', 1251, 564, 650], ['Tablero 2 (ancho)', 1251, 564, 650], ['Tablero 3 (angosto)', 1130, 564, 650]] },
 };
 let antesMaq = '';
@@ -311,9 +311,9 @@ function dlgMaq() {
 }
 async function crearMaq(tipo) {
   const M = MAQS[tipo], mid = nid('m'); cerrar(); if (tG) { clearTimeout(tG); await volcar(); }
-  const nuevos = M.tableros.map(([tablero, w, h, d], orden) => { const p = vacio(w, h, d); p.name = `${M.nom} · ${tablero}`; p.maq = { id: mid, tipo, orden, tablero }; return { p, id: nid('p') }; });
+  const nuevos = M.tableros.map(([tablero, w, h, d], orden) => { const p = vacio(w, h, d); p.name = `${M.nom} · ${tablero}`; p.maq = { id: mid, tipo, orden, tablero }; if (tipo === 'kuka' && orden) montarControlador(p, cat, orden); return { p, id: nid('p') }; });
   try {
-    for (const { p, id } of nuevos) { const d = { name: p.name, n: 0, t: Date.now(), json: JSON.stringify(p), maq: p.maq }; if (caps.db) await caps.db.doc('proyectos/' + id).set(d); else localStorage.setItem(LS + id, JSON.stringify(d)); if (!proyectos.some(q => q.id === id)) proyectos.push({ id, ...d }); }
+    for (const { p, id } of nuevos) { const d = { name: p.name, n: p.items.length, t: Date.now(), json: JSON.stringify(p), maq: p.maq }; if (caps.db) await caps.db.doc('proyectos/' + id).set(d); else localStorage.setItem(LS + id, JSON.stringify(d)); if (!proyectos.some(q => q.id === id)) proyectos.push({ id, ...d }); }
   } catch (e) { aviso('No se pudieron crear los tableros: ' + (e?.message || 'error desconocido'), 8000); return; }
   X.abrirP(nuevos[0].id); tab = 'tablero'; panelMovil(null); pintarTodo();
 }

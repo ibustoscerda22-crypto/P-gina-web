@@ -139,3 +139,11 @@ console.log('OK');
   assert.equal(materiales(M, cat, A, R).filter(m => m.sec === 'Gabinete').reduce((s, m) => s + m.cant, 0), 3);
   console.log('máquina OK', H.length, 'folios');
 }
+{
+  const { montarControlador } = await import('../js/maquina.js');
+  const P = vacio(1080, 715, 400); P.maq = { id: 'm', tipo: 'kuka', orden: 1 }; montarControlador(P, cat, 1);
+  const [u, k] = P.items; assert.equal(k.tag, 'KRC-01'); assert(u.x > k.x, 'acumulador a la derecha'); assert(k.x > 540, 'controlador en el lado derecho');
+  const A = analizar(P, cat), msgs = revisar(P, cat, A, rutear(P, cat)).map(v => v.msg);
+  assert(!msgs.some(m => /encima|choca|fondo/.test(m)), msgs.join(' / '));
+  console.log('controlador KUKA OK');
+}

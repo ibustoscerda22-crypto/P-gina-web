@@ -1,5 +1,5 @@
 // Una máquina con varios tableros (Deltapack) lleva un solo plano: aquí se juntan en un proyecto, con etiquetas que no se repiten.
-import { rutear } from './electrico.js';
+import { rutear, hacerEspacio } from './electrico.js';
 
 const libre = (tag, usados) => { // mismo prefijo y ancho, con el primer número sin usar
   const [, pre, num] = /^(.*?)(\d*)$/.exec(tag); let n = 1, t;
@@ -30,4 +30,15 @@ export function rutearMaquina(M, cat) { // cada tablero se rutea por sus propias
   const R = { rutas: new Map(), lleno: new Map() };
   for (const p of M.partes) { const r = rutear(p, cat); for (const k of ['rutas', 'lleno']) for (const [a, b] of r[k]) R[k].set(a, b); }
   return R;
+}
+
+// tablero de controlador KUKA: acumulador pegado al costado derecho y el KR C5 micro a su izquierda, ambos en la placa
+export function montarControlador(P, cat, n) {
+  let derecha = P.enc.w - 65, s = 0; const num = String(n).padStart(2, '0'), y = P.enc.h / 2; // 65 = canaleta vertical y holgura
+  for (const [ref, pre] of [['kukaups', 'UPS'], ['krc5micro', 'KRC']]) {
+    const c = cat.get(ref), x = derecha - c.w / 2;
+    hacerEspacio(P, cat, x, y, c, p => `${p}k${++s}`);
+    P.items.push({ id: `${P.maq.id}_${pre}${num}`, ref, tag: `${pre}-${num}`, o: {}, x, y }); derecha -= c.w + 30;
+  }
+  return P;
 }
