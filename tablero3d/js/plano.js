@@ -204,7 +204,7 @@ export function aPDF(hojas, jsPDF) {
   const d = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a3', compress: true });
   hojas.forEach((h, i) => { if (i) d.addPage('a3', 'landscape'); for (const p of h.p) {
     if (p.t === 'i') { d.addImage(`data:image/${p.tipo};base64,${p.b64}`, p.tipo.toUpperCase(), p.x, p.y, p.w, p.h, p.b64.slice(-24), 'FAST'); continue; }
-    if (p.t === 't') { d.setFont('helvetica', p.b ? 'bold' : 'normal'); d.setFontSize(p.h * 1.25 * 2.8346); d.setTextColor(p.c); const s = p.s.replace(/…/g, '...').replace(/→/g, '>'); let { x, y } = p; if (p.a !== 'i') { const w = d.getTextWidth(s) * (p.a === 'm' ? .5 : 1), r = -p.rot * Math.PI / 180; x -= w * Math.cos(r); y += w * Math.sin(r); } d.text(s, x, y, p.rot ? { angle: -p.rot } : undefined); continue; }
+    if (p.t === 't') { d.setFont('helvetica', p.b ? 'bold' : 'normal'); d.setFontSize(p.h * 1.25 * 2.8346); d.setTextColor(p.c); const s = p.s.replace(/…/g, '...').replace(/→/g, '>').replace(/Ω/g, 'ohm').replace(/φ/g, 'fi').replace(/ρ/g, 'resist.'); let { x, y } = p; if (p.a !== 'i') { const w = d.getTextWidth(s) * (p.a === 'm' ? .5 : 1), r = -p.rot * Math.PI / 180; x -= w * Math.cos(r); y += w * Math.sin(r); } d.text(s, x, y, p.rot ? { angle: -p.rot } : undefined); continue; }
     d.setLineWidth(p.w && p.t === 'l' ? p.w : p.lw || .2); d.setDrawColor(p.c || '#000'); d.setLineDashPattern(p.d || [], 0); if (p.f) d.setFillColor(p.f); const st = p.f ? 'FD' : 'S';
     if (p.t === 'l') d.line(p.x1, p.y1, p.x2, p.y2); else if (p.t === 'r') d.rect(p.x, p.y, p.w, p.h, st); else if (p.t === 'c') d.circle(p.x, p.y, p.r, st); else if (p.t === 'e') d.ellipse(p.x, p.y, p.rx, p.ry, 'S'); else if (p.t === 'p') d.triangle(...p.pts.flat(), 'F');
   } }); return d;

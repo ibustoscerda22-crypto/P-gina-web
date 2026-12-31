@@ -21,7 +21,7 @@ export function unirTableros(partes, nombre) { // partes: los tableros en su ord
   let dx = 0; const items = [], wires = [], rails = [], ducts = [];
   for (const c of copias) {
     const mover = o => ({ ...o, x: o.x + dx });
-    items.push(...c.items.map(mover)); rails.push(...c.rails.map(mover)); ducts.push(...c.ducts.map(mover)); wires.push(...c.wires); dx += c.enc.w + 200;
+    items.push(...c.items.map(i => ({ ...mover(i), parte: copias.indexOf(c) }))); rails.push(...c.rails.map(mover)); ducts.push(...c.ducts.map(mover)); wires.push(...c.wires); dx += c.enc.w + 200;
   }
   const base = copias[0];
   return { ...base, name: nombre || base.name, rot: { ...base.rot }, enc: { ...base.enc, w: dx - 200, h: Math.max(...copias.map(c => c.enc.h)), d: Math.max(...copias.map(c => c.enc.d)) }, items, wires, rails, ducts, partes: copias };

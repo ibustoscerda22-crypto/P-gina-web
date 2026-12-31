@@ -163,7 +163,13 @@ console.log('OK');
   assert.deepEqual(g.hijos[0].hijos.map(n => n.it.tag).sort(), ['TM-01', 'TM-02', 'TM-03', 'TM-04']);
   const h = unilineal(P, cat, A, '', null); assert(h.length >= 1 && h.every(f => f.p.every(p => Object.values(p).every(v => typeof v !== 'number' || Number.isFinite(v)))));
   const q = aQET(P, h, A, {}); assert.equal((q.xml || q).match(/<diagram /g).length, h.length);
-  console.log('unilineal OK', h.length, 'folios');
+  // RIC N°18: cuatro circuitos numerados, cuadros de cargas y alimentador
+  const { circuitos, resumen } = await import('../js/unilineal.js');
+  const cs = circuitos(P, cat, A); assert.deepEqual(cs.map(c => c.n), cs.map((_, i) => i + 1)); assert(cs.length >= 4 && cs.every(c => c.w === 0 && c.dif), 'circuitos con diferencial y 0 W sin carga declarada');
+  P.ric = { cto: { [cs[0].clave]: { w: '1500', tipo: 'alumbrado' }, [cs[1].clave]: { w: '3000' } } }; const res = resumen(P, cat, A); assert.equal(res.kw, 4.5); assert.equal(res.alim.length, 1);
+  const hr = unilineal(P, cat, A, ''); assert(hr.some(f => f.titulo === 'Cuadros de cargas')); assert(hr.at(-1).p.some(p => p.s === 'CUADRO RESUMEN DE ALIMENTADORES'));
+  const textos = hr.flatMap(f => f.p).filter(p => p.t === 't').map(p => p.s); for (const t of ['CUADRO DE CARGAS DE FUERZA', 'CUADRO DE CARGAS DE ALUMBRADO', 'CUADRO DE SIMBOLOGÍA', 'EMPRESA DISTRIBUIDORA', 'CROQUIS DE UBICACIÓN']) assert(textos.includes(t), t);
+  assert.deepEqual(circuitos(P, cat, A).map(c => c.mm).sort((a, b) => a - b), [1.5, 1.5, 2.5, 4]); console.log('unilineal OK', hr.length, 'folios,', cs.length, 'circuitos');
 }
 { // CompactPallet: el controlador OmniCore como tablero, con su fuente e I/O dentro del espacio útil
   const { montarOmniCore } = await import('../js/maquina.js');
