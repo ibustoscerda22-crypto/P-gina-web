@@ -4,6 +4,12 @@ export function equipos(add, { odd, pares, seq }) {
   const V24 = { '24V': '+24', '0V': '0V' }, MONO = { L: 'L', N: 'NL' }, TRI = { L1: 'L', L2: 'L', L3: 'L' }, POL = { 2: 'bipolar', 3: 'tripolar', 4: 'tetrapolar' };
   const SE = 'Schneider', PX = 'Phoenix Contact', AB = 'Allen-Bradley', WG = 'WAGO', SI = 'Siemens', BW = 'Bihl+Wiedemann';
 
+  /* ---------- ABB OmniCore V250XT: lo que va dentro del controlador ---------- */
+  const OC = { cat: 'ABB OmniCore', brand: 'ABB', gen: true, cuerpo: '#3a3f46' };
+  const s = (p, n) => Array.from({ length: n }, (_, i) => [`${p}${i + 1}+`, `${p}${i + 1}-`]).flat();
+  add({ ...OC, id: 'dsqc1042', kind: 'modulo', sym: 'caja', prefix: 'IOS', cuerpo: '#c9a200', name: 'I/O de seguridad DSQC 1042', desc: 'Base digital de seguridad del OmniCore: 12 entradas y 4 salidas de doble canal', code: 'DSQC1042', w: 110, h: 115, d: 49, top: ['PWR DO', 'GND DO', ...s('SDO', 4)], bot: s('SDI', 12), sup: { 'PWR DO': '+24', 'GND DO': '0V' } });
+  add({ ...OC, id: 'dsqc1102', kind: 'psu', sym: 'fuente', prefix: 'PS', name: 'Fuente interna OmniCore 24 VDC 20 A', desc: 'Opción 3015-3 del V250XT, 17,5 A continuos', code: 'DSQC1102', w: 70, h: 125, d: 120, amp: 17.5, top: ['L', 'N', 'PE'], bot: ['+', '-'], emit: { '+': '+24', '-': '0V' }, sup: { L: 'L', N: 'NL' }, pe: ['PE'], links: [] });
+
   /* ---------- Protección ---------- */
   const P = 'Protección';
   for (const p of [1, 2, 3, 4]) add({ id: `ez9_${p}`, cat: P, kind: 'mcb', serie: 'Easy9', sym: 'polos', pol: 'mcb', prefix: 'TM', name: `Automático Easy9 ${p}P`, desc: `Termomagnético ${POL[p]} 6 kA`, brand: 'Schneider Easy9', w: 18 * p, h: 82, d: 74, conf: true, poles: p, top: odd(p), bot: seq(p, i => String(2 * i + 2)), links: pares(p), prot: true, power: true, opts: { In: [6, 10, 16, 20, 25, 32, 40, 50, 63], curva: ['C'] }, def: { In: 10, curva: 'C' } });

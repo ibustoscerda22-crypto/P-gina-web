@@ -42,3 +42,13 @@ export function montarControlador(P, cat, n) {
   }
   return P;
 }
+
+// controlador OmniCore del CompactPallet: fuente interna arriba y las dos tarjetas de I/O abajo de ella, sin cablear
+export function montarOmniCore(P, cat) {
+  P.enc.tipo = 'omnicore'; let k = 0; const filas = [...P.rails].sort((a, b) => b.y - a.y);
+  for (const [fila, lista] of [[0, [['dsqc1102', 'PS-01']]], [1, [['dsqc1030', 'IO-01'], ['dsqc1042', 'IOS-01']]]]) {
+    const r = filas[fila]; let x = r.x + 20;
+    for (const [ref, tag] of lista) { const c = cat.get(ref); P.items.push({ id: `${P.maq.id}_${++k}`, ref, tag, o: {}, rail: r.id, x: x + c.w / 2 }); x += c.w + 12; }
+  }
+  return P;
+}

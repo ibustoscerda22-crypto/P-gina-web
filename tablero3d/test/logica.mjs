@@ -165,3 +165,10 @@ console.log('OK');
   const q = aQET(P, h, A, {}); assert.equal((q.xml || q).match(/<diagram /g).length, h.length);
   console.log('unilineal OK', h.length, 'folios');
 }
+{ // CompactPallet: el controlador OmniCore como tablero, con su fuente e I/O dentro del espacio útil
+  const { montarOmniCore } = await import('../js/maquina.js');
+  const P = vacio(620, 720, 390); P.maq = { id: 'm', tipo: 'cpallet', orden: 0 }; montarOmniCore(P, cat);
+  assert.equal(P.enc.tipo, 'omnicore'); assert.deepEqual(P.items.map(i => i.ref), ['dsqc1102', 'dsqc1030', 'dsqc1042']); assert.equal(P.wires.length, 0);
+  assert.equal(cat.get('dsqc1030').top.length + cat.get('dsqc1030').bot.length, 36); rutear(P, cat); revisar(P, cat, analizar(P, cat), rutear(P, cat));
+  console.log('OmniCore OK');
+}

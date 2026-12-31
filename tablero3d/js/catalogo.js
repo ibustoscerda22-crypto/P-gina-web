@@ -6,7 +6,7 @@ import { proteccion, iid } from './proteccion.js';
 import { phoenix } from './phoenix.js';
 import { otros } from './otros.js';
 
-export const CATS = ['Protección', 'Caja moldeada', 'Bornes y distribución', 'Fuentes', 'Relés y contactores', 'PLC y módulos E/S', 'Switches y red', 'Control y red', 'Robot y control', 'Variadores', 'Servicios y puerta', 'Prensas y tierra', 'Equipos en terreno', 'Estructura', 'Mis componentes'];
+export const CATS = ['Protección', 'Caja moldeada', 'Bornes y distribución', 'Fuentes', 'Relés y contactores', 'PLC y módulos E/S', 'Switches y red', 'Control y red', 'Robot y control', 'ABB OmniCore', 'Variadores', 'Servicios y puerta', 'Prensas y tierra', 'Equipos en terreno', 'Estructura', 'Mis componentes'];
 
 const IN = [1, 2, 3, 4, 6, 10, 13, 16, 20, 25, 32, 40, 50, 63];
 const odd = (n, k = 1) => Array.from({ length: n }, (_, i) => String(k + 2 * i));
