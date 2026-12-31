@@ -294,23 +294,73 @@ function cable(pts, radio, color) {
 /* lo que trae cableado el controlador (plano 3HAC074000-008, hojas 11-13 y 63): X0 → Q0 → A1.X1, tierra, A1.X15 → DSQC1102 → X102.
    Los conectores Q0, DSQC1102 y X102 son equipos del tablero; los recorridos son de referencia. */
 function alimentacion(G, fip) {
+  const C = new THREE.Group(); C.name = 'arnes'; G.add(C);
   const p = new Pieza(), NG = '#17191c', AZ = '#1d55b8';
   p.caja(26, 56, 17, 523, 127, 116, '#2f7d4f', 1.5); for (const y of [142, 132, 122, 112]) p.cil(3.4, 2, 523, y, 133, '#c9ced3', 'z', METAL, 14); // A1.X1
   p.caja(34, 18, 14, 425, 477, 116, '#2f7d4f', 1.2); // A1.X15
   p.cil(6, 6, 600, 60, -2, '#c9a44a', 'z', METAL, 6); G.add(p.grupo()); // perno de tierra +D2-PE
   for (const [i, x] of [-22, 0, 22].entries()) {
     const n = i * 9;
-    G.add(cable([[560 + n, 8, 215], [584 + n, 60, 90], [590 + n, 250, 30], [592 + n, 600, 24 + n], [616 + n, 690, 40], [662, 718 - n, 52], [727 + x, 712 - n, 46], [727 + x, 685, 37]], 3.6, NG)); // X0 → Q0 1-3-5
-    G.add(cable([[727 + x, 611, 37], [727 + x, 588 - n, 50], [690, 566 - n, 56], [640, 556 - n, 70], [592 - n, 520, 90], [575 - n, 300, 120], [568 - n, 122 - n, 138], [524, 132 - i * 10, 135]], 3.6, NG)); // Q0 2-4-6 → A1.X1:2-4
+    C.add(cable([[560 + n, 8, 215], [584 + n, 60, 90], [590 + n, 250, 30], [592 + n, 600, 24 + n], [616 + n, 690, 40], [662, 718 - n, 52], [727 + x, 712 - n, 46], [727 + x, 685, 37]], 3.6, NG)); // X0 → Q0 1-3-5
+    C.add(cable([[727 + x, 611, 37], [727 + x, 588 - n, 50], [690, 566 - n, 56], [640, 556 - n, 70], [592 - n, 520, 90], [575 - n, 300, 120], [568 - n, 122 - n, 138], [524, 132 - i * 10, 135]], 3.6, NG)); // Q0 2-4-6 → A1.X1:2-4
   }
-  G.add(cable([[588, 8, 210], [612, 45, 60], [600, 60, 4]], 3.8, 'pe'), cable([[600, 60, 4], [590, 110, 60], [560, 150, 134], [524, 142, 135]], 3.8, 'pe'));
-  G.add(cable([[417, 477, 130], [400, 500, 140], [430, 545, 120], [462, 640, 90], [478, 668, 40], [482, 655, 14]], 1.7, NG), cable([[434, 477, 130], [446, 505, 136], [480, 545, 110], [510, 640, 90], [505, 668, 40], [500, 655, 14]], 1.7, NG)); // A1.X15 → fuente L, N
-  for (const [n, dx] of [[0, 0], [7, 8]]) G.add(cable([[490 + dx * 2, 545, 14], [500 + dx, 525 - n, 70], [590, 520 - n, 60], [640, 535 - n, 56], [700, 530 - n, 50], [780, 500 - n, 40], [810 + dx, 500, 30], [811 + dx, 520, 24]], 2.3, AZ)); // fuente +, - → X102
+  C.add(cable([[588, 8, 210], [612, 45, 60], [600, 60, 4]], 3.8, 'pe'), cable([[600, 60, 4], [590, 110, 60], [560, 150, 134], [524, 142, 135]], 3.8, 'pe'));
+  C.add(cable([[417, 477, 130], [400, 500, 140], [430, 545, 120], [462, 640, 90], [478, 668, 40], [482, 655, 14]], 1.7, NG), cable([[434, 477, 130], [446, 505, 136], [480, 545, 110], [510, 640, 90], [505, 668, 40], [500, 655, 14]], 1.7, NG)); // A1.X15 → fuente L, N
+  for (const [n, dx] of [[0, 0], [7, 8]]) C.add(cable([[490 + dx * 2, 545, 14], [500 + dx, 525 - n, 70], [590, 520 - n, 60], [640, 535 - n, 56], [700, 530 - n, 50], [780, 500 - n, 40], [810 + dx, 500, 30], [811 + dx, 520, 24]], 2.3, AZ)); // fuente +, - → X102
   // X0: caperuza del conector de red, prensaestopa y la acometida del cliente
   const h = new Pieza(), X = 568 - 303.5; h.caja(54, 96, 10, X, 0, .5, '#8d949b', 3, METAL); h.caja(46, 86, 40, X, 0, 10, '#6f767d', 6, METAL); for (const y of [-30, 30]) h.caja(58, 7, 8, X, y, 14, '#c3c8cd', 2, METAL); h.cil(13, 14, X, -18, 50, '#2b2f34', 'z', {}, 24);
   const H = h.grupo(); H.position.copy(fip.position); H.rotation.copy(fip.rotation); G.add(H);
   const m = (x, y, z) => new THREE.Vector3(x, y, z).applyEuler(fip.rotation).add(fip.position).toArray(), s = m(X, -18, 62);
-  G.add(cable([s, m(X, -30, 96), [s[0] + 8, s[1] - 90, s[2] + 40], [s[0] + 12, -260, s[2] + 10], [s[0] + 12, -360, s[2] - 40]], 10, NG));
+  C.add(cable([s, m(X, -30, 96), [s[0] + 8, s[1] - 90, s[2] + 40], [s[0] + 12, -260, s[2] + 10], [s[0] + 12, -360, s[2] - 40]], 10, NG));
+  arnes(C, m);
+}
+/* resto del cableado de base del V250XT (hojas 28, 32, 38, 39, 41, 43, 55, 57, 59, 60 y 109 del plano). Coordenadas en mm sobre las vistas; el recorrido es de referencia */
+function arnes(C, fip) {
+  const NG = '#1b1d20', AZ = '#1d55b8', VD = '#2e9b4f', GR = '#5d646c', MALLA = '#a9a48f';
+  const w = (r, col, ...pts) => C.add(cable(pts, r, col));
+  const haz = (n, paso, r, col, pts) => { for (let i = 0; i < n; i++) { const d = (i - (n - 1) / 2) * paso; w(r, col, ...pts.map(([x, y, z], k) => k && k < pts.length - 1 ? [x + d * .3, y + d, z] : [x + d, y, z])); } };
+  const atras = X => fip(X - 303.5, 25, -12); // conectores del panel inferior, por detrás
+  // unidad de potencia (A1) ↔ accionamiento principal (T4)
+  haz(2, 8, 3.6, NG, [[318, 487, 120], [315, 512, 148], [268, 500, 148], [262, 454, 120]]);                       // bus DC, X4 → X5
+  haz(2, 4, 1.6, AZ, [[528, 361, 120], [510, 420, 146], [420, 515, 150], [300, 515, 146], [255, 470, 120]]);      // 24 V drive, X5 → X1
+  w(4.5, NG, [487, 477, 120], [470, 440, 150], [350, 250, 152], [285, 150, 145], [262, 130, 118]);                 // frenos, X11 → X13
+  w(2.8, VD, [75, 475, 118], [80, 512, 142], [300, 528, 142], [505, 430, 142], [528, 402, 120]);                   // realimentación, X17 → X2
+  w(2.8, VD, [530, 302, 120], [500, 300, 150], [300, 420, 160], [120, 505, 150], [108, 475, 118]);                 // EtherCAT, X12 → T4.X3
+  haz(2, 9, 2.6, NG, [[388, 487, 120], [388, 515, 135], [400, 560, 90], [405, 600, 0]]);                           // resistencia de frenado, X10
+  // motores: seis salidas del accionamiento al conector X1 del panel, control (X15) y medida SMB
+  for (const [i, y] of [389, 281, 164].entries()) {
+    w(4, NG, [28, y, 118], [6 - i * 3, y - 20, 140], [2 + i * 8, 80, 150], atras(8 + i * 8));
+    w(4, NG, [262, y, 118], [275 + i * 6, y - 25, 140], [250 - i * 40, 62 - i * 6, 160], [70 + i * 4, 40, 170], atras(32 + i * 7));
+  }
+  w(3, GR, [262, 92, 118], [200, 50, 150], [60, 40, 185], atras(45));
+  w(3, VD, [145, 476, 118], [150, 505, 130], [135, 300, 134], [148, 100, 150], atras(152));
+  // puerta ↔ gabinete: mazo que cruza por la bisagra hacia el computador principal
+  const mazo = (de, a, k, r, col) => w(r, col, de, [de[0], 362 + k * 3.4, 62], [800, 366 + k * 3.4, 34], [700, 352 + k * 3.4, 40], [650, 335 + k * 3.4, 88], [608, 340 + k * 3.4, 60], [586 - k * 2, a[1], 130], a);
+  for (let i = 0; i < 5; i++) mazo([928 + i * 4, 338, 72], [512, 488 - i * 5, 124], i, 1.6, AZ);                 // 24 V trunk, A1.X6 → A2.K1.X1
+  mazo([950, 338, 72], [512, 462, 124], 5, 1.8, 'pe');
+  mazo([958, 338, 72], [528, 344, 122], 6, 1.6, AZ); mazo([964, 338, 72], [528, 421, 122], 7, 1.4, NG);          // 24 V drive y AC_OK
+  mazo([1065, 338, 72], [530, 274, 122], 8, 2.8, VD);                                                             // EtherCAT K3.X9 → A1.X3
+  for (const [x, X, k] of [[1000, 300, 9], [976, 500, 10]]) w(2.4, AZ, [x, 338, 66], [x, 374, 50], [800, 384, 30], [690, 420, 36], [648, 520 + k * 3, 80], [610, 700, 50], [X, 742, -4]); // ventiladores traseros G1 y G2
+  w(1.4, NG, [1005, 338, 58], [1000, 378, 40], [800, 390, 24], [690, 440, 30], [646, 560, 72], [605, 720, 40], [580, 735, -4]); // sonda de temperatura B4
+  w(2.2, AZ, [992, 338, 62], [988, 400, 40], [900, 470, 22], [905, 660, 30], [938, 672, 60]);                    // ventilador de puerta G5
+  // computador ↔ mando, lámpara, puertos y consola del frente de la puerta
+  w(3, GR, [1020, 338, 60], [1010, 390, 24], [900, 450, 14], [780, 510, 18], [732, 526, 22]);                    // pantalla HMIP P1
+  for (const k of [2, 3]) w(.8, AZ, [1071.6 + (k - 2) * 2.4, 272.6, 91], [1094 + k * 2, 280, 108], [1108, 345, 40 - k * 3], [950, 430 + k * 4, 10], [800, 575 + k * 3, 16], [736, 580 + k * 3, 20]); // lámpara motores ON, X15:3 y X15:4
+  w(2.6, VD, [1035, 338, 80], [1030, 372, 96], [860, 402, 24], [760, 455, 20], [728, 456, 26]);                  // puerto local MGMT, X24
+  // cadena de seguridad: K5.X13 → consola TPU X4 (cable X4-W1001, 16 conductores con los colores del plano)
+  const BL = '#e8e8e4', TPU = [BL, BL, '#7a3fa8', AZ, VD, '#e2c200', '#8d9196', BL, '#e8871e', '#e8d96a', NG, '#7a4a25', '#c62828', '#e8871e', '#d86a6a', '#55595e'];
+  TPU.forEach((col, i) => { const a = i % 4 - 1.5, b = (i >> 2) - 1.5; w(.7, col, [1076 + a * 1.4, 301 + b * 3, 91], [1102 + a * 2, 296 + b * 2, 104 + b * 2], [1112 + a * 2, 230 + b, 70 + b * 2], [1060, 165 + a * 2.2, 30 + b * 2.2], [820, 170 + a * 2.2, 20 + b * 2.2], [762 + a * 2.2, 340, 20 + b * 2], [730 + a * 2, 388 + b * 2, 24]); });
+  // puentes de fábrica de la parada de emergencia externa (W121, W125, W122, W126); cada uno se quita al cablear sus bornes
+  const px = k => 1071.6 + (k % 2 ? 2.4 : 0), py = k => 262 - 31.3 - 3.78 * (k >> 1);
+  for (const [a, b] of [[1, 3], [2, 4], [5, 7], [6, 8]]) { const s = a % 2 ? -1 : 1, x = px(a - 1), P = cable([[x, py(a - 1), 91], [x + s * 4, py(a - 1) - .4, 97], [x + s * 4, py(b - 1) + .4, 97], [x, py(b - 1), 91]], .75, AZ); P.name = `puente:X14:${a}:X14:${b}`; C.add(P); }
+  w(2.4, VD, [1055, 338, 82], [1052, 380, 100], [900, 352, 80], [770, 360, 40], [724, 382, 30]);                 // consola TPU X4, red
+  // I/O: red DEV (K3.X4 → 1030 → 1042) y alimentación lógica X4
+  w(2.6, VD, [1045, 338, 82], [1040, 400, 98], [940, 455, 70], [892, 478, 45], [889, 494, 48]);
+  w(2.6, VD, [890, 509, 84], [884, 486, 100], [860, 470, 70], [854, 494, 48]);
+  for (const x of [854, 889]) haz(2, 4, 1.2, AZ, [[x, 596, 62], [x + 8, 622, 56], [940, 610, 30], [955, 400, 40], [975, 338, 62]]);
+  // tierras: puente a la puerta y trenzas de la bisagra
+  w(3.4, 'pe', [600, 60, 4], [620, 40, 60], [660, 70, 50], [700, 100, 8]);
+  for (const y of [230, 640]) w(4, MALLA, [606, y, 2], [628, y - 18, 70], [662, y - 18, 60], [684, y, 4]);
 }
 /* ---------- estructura ---------- */
 export function riel(r) { const p = new Pieza(), L = r.len, c = '#d3d7da', t = RIELES[r.tipo] || RIELES['35x7.5'], A = t.h / 2, P = t.d, G = r.tipo === 'G32';

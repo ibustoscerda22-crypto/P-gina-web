@@ -37,3 +37,5 @@ La plantilla de rótulo puede usar `%{cliente}`, `%{proyecto}`, `%{plano}`, `%{r
 ## Controlador OmniCore abierto
 
 El CompactPallet usa el OmniCore V250XT como tablero, con la puerta abierta. El gabinete sale del STEP de ABB (`tools/gabinete_omnicore.py`) y las vistas interiores del plano de circuitos (`tools/omni_vistas.py`). Ambos resultados (`modelos/`, `img/`) son material del fabricante y no van al repositorio.
+
+El cableado de fábrica (alimentación, distribución de 24 V, accionamiento, motores, red, consola, lámpara, ventiladores, tierras y puentes de la parada de emergencia) se dibuja en `arnes()` de `js/modelos.js`, según el plano de circuitos; el recorrido es de referencia. Los bornes de seguridad X14 y X15 de la placa K5 se pueden cablear.

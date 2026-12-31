@@ -183,5 +183,8 @@ console.log('OK');
   { const { plano } = await import('../js/plano.js'), { aQET } = await import('../js/qet.js'), { K } = await import('../js/electrico.js'), it = r => P.items.find(i => i.ref === r).id;
     P.wires = [{ id: 'w1', a: K(it('omnix102'), 'a'), b: K(it('dsqc1042'), 'PWR DO') }, { id: 'w2', a: K(it('dsqc1042'), 'SDI1+'), b: K(it('dsqc1030'), '24V ') }];
     const A = analizar(P, cat), R = rutear(P, cat), h = plano(P, cat, A, R, '01-01-2026'), q = aQET(P, h, A, {}); assert(R.size ? R.size === 2 : Object.keys(R).length, 'se rutean los cables'); assert.equal((q.xml || q).match(/<diagram /g).length, h.length); assert(!(q.xml || q).includes('NaN')); }
+  { const c = cat.get('dsqc1095'), T = (await import('../js/electrico.js')).localTerms(c), s = T.filter(t => /^X1[45]:/.test(t.id)); assert.equal(s.length, 34); // cadena de seguridad K5
+    for (const a of s) for (const b of s) if (a !== b) assert(Math.hypot(a.x - b.x, a.y - b.y) > 2, `${a.id} y ${b.id} se pisan`);
+    for (const t of T) assert(Math.abs(t.x) <= c.w / 2 && Math.abs(t.y) <= c.h / 2, `borne fuera ${t.id}`); }
   console.log('OmniCore OK');
 }
