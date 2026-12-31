@@ -46,3 +46,4 @@ dialog{border:1px solid var(--lin);border-radius:10px;background:var(--sup);colo
 
 .maq{flex:none;display:flex;align-items:center;gap:6px;padding:4px 10px;overflow-x:auto;background:var(--sup);border-bottom:1px solid var(--lin);white-space:nowrap}
 .maq .bt{min-height:34px;font-size:14px}.maq b{font-size:14px;margin-right:4px}.maq .nota{margin:0}
+.real{display:block;width:100%;height:auto;border-radius:8px;margin:6px 0;background:#fff}

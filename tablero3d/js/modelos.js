@@ -134,6 +134,13 @@ const B = {
     if (c.perilla) p.cil(9, 6, 0, -4, d, '#2c3036', 'z', {}, 28);
     for (const [x, y] of puertos(c)) this.rj(p, x, y, d);
   },
+  krc(p, c) { // KR C5 micro según las fotos de KUKA: tapa clara, costados gris hierro, conectores abajo y arriba
+    const { w, h, d } = c, T = 18;
+    p.caja(w - .6, h - 2, d - T, 0, 0, 0, '#585e66', 1.6); p.caja(w - .4, h, T, 0, 0, d - T, '#e2e4e6', 4);
+    for (const s of [-1, 1]) p.caja(w * .9, 1.4, d - T - 40, 0, s * (h / 2 - .6), 20, '#b9bdc2', .3, METAL); // chapas de las caras con conectores
+    for (const t of localTerms(c)) { const n = t.id.trim(), col = n.startsWith('XG11') ? '#e8b800' : n.startsWith('XG58') ? '#d2232a' : n.startsWith('XD2:') ? '#e0691b' : n.startsWith('XF21') || n === 'XG19' ? '#c9ced4' : '#1d2025';
+      p.caja(Math.min(8, w * .7 / (c.top.length + 1)), 4, 16, t.x, t.y - t.s * 1.5, Math.max(T, t.z - 8), col, .6); }
+  },
   akku(p, c) { // perfil según el CAD de KUKA (Akkubox): cuerpo achaflanado y dos pletinas de fijación atrás
     const { w, h, d } = c, a = w / 2, L = h - 32, k = c.cuerpo, f = 17;
     const s = new THREE.Shape([[-a, 5], [a, 5], [a, d - f], [a - f, d], [f - a, d], [-a, d - f]].map(([x, z]) => new THREE.Vector2(x, -z)));
@@ -188,7 +195,7 @@ function zFrente(base, w, h, x, y, mx) { base.updateMatrixWorld(true); const z =
 const PR = new Map();
 function impresos(c, it, base, ml) {
   const o = it?.o || c.def || {}, k = [c.id, c.w, c.h, c.d, c.name, c.brand, c.code, o.In, o.curva, o.sens, o.tipo, o.ir, c.kind === 'sec' ? o.color : ''].join('|'); let L = PR.get(k); if (L && L.ml === ml) return L; if (PR.size > 160) { for (const l of PR.values()) for (const m of l) { m.material.map.dispose(); m.material.dispose(); m.geometry.dispose(); } PR.clear(); }
-  const lib = c.propio && !ml, lista = lib ? [['libre', Math.max(4, c.w - 3), c.h * .5, 0, 0]] : c.gen ? [ml ? ['gen', c.w * .88, c.h * .4, 0, 0, 'max'] : ['gen', c.w - 1.4, Math.max(8, c.h - (c.h > 50 ? 31 : 13)), 0, 0, c.d]] : c.propio || ml?.de ? [] : IMP[c.kind]?.(c, ml) || [];
+  const lib = c.propio && !ml, lista = c.id === 'krc5micro' && !ml ? [['krc', c.w - 6, c.h - 8, 0, 0, c.d]] : lib ? [['libre', Math.max(4, c.w - 3), c.h * .5, 0, 0]] : c.gen ? [ml ? ['gen', c.w * .88, c.h * .4, 0, 0, 'max'] : ['gen', c.w - 1.4, Math.max(8, c.h - (c.h > 50 ? 31 : 13)), 0, 0, c.d]] : c.propio || ml?.de ? [] : IMP[c.kind]?.(c, ml) || [];
   L = lista.map(([f, w, h, x, y, z]) => { const q = new Lienzo(w, h); F[f](q, c, o); const m = q.malla(); m.position.set(x, y, (typeof z === 'number' ? z : zFrente(base, w, h, x, y, z)) + .12); return m; }); L.ml = ml; PR.set(k, L); return L;
 }
 /* dónde va la etiqueta del equipo: [y, alto, z o null para apoyarla en el frente] */
@@ -209,7 +216,7 @@ export function modelo(c, it, mallas) {
     medio.add(dentro); medio.rotation.z = c.giro * Math.PI / 180; G.add(medio); G.userData.item = it?.id; return G;
   }
   const G = new THREE.Group(), color = it?.o?.color || '', key = claveGeo(c, color); let base = GEO.get(key); const ml = mallas.get(c.id);
-  if (!base || base.userData.ml !== ml) { if (ml) base = mallaGrupo(ml, c, it); else { const p = new Pieza(), f = c.propio ? 'libre' : c.id === 'kukaups' ? 'akku' : c.gen ? 'gen' : CUAL[c.kind] || c.kind; (B[f] || B.libre).call(B, p, c, it); base = p.grupo(); } base.userData.ml = ml; GEO.set(key, base); ZE.delete(key); }
+  if (!base || base.userData.ml !== ml) { if (ml) base = mallaGrupo(ml, c, it); else { const p = new Pieza(), f = c.propio ? 'libre' : c.id === 'kukaups' ? 'akku' : c.id === 'krc5micro' ? 'krc' : c.gen ? 'gen' : CUAL[c.kind] || c.kind; (B[f] || B.libre).call(B, p, c, it); base = p.grupo(); } base.userData.ml = ml; GEO.set(key, base); ZE.delete(key); }
   G.add(base.clone()); for (const m of impresos(c, it, base, ml)) G.add(m.clone());
   if (enPuerta(c, it?.o)) { const p = new Pieza(), x = (c.poles - 3) * 17.5; p.caja(86, 66, 34, x, 1, c.d - 32, '#23272d', 3); p.cil(14, 8, x, 1, c.d + 2, '#8b929a', 'z', METAL, 28); G.add(p.grupo()); }
   const t = it ? nomItem(it) : ''; if (t && c.kind !== 'tope') {

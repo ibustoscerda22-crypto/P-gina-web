@@ -157,3 +157,11 @@ console.log('OK');
   const t0 = localTerms(k)[0], t9 = localTerms(a)[0]; assert.deepEqual([t9.x, t9.y], [-t0.y || 0, t0.x || 0]);
   console.log('giro OK');
 }
+{ // unilineal: el general arriba, el diferencial debajo y los circuitos colgando
+  const { arbol, unilineal } = await import('../js/unilineal.js'), { aQET } = await import('../js/qet.js');
+  const P = ejemplo(cat), A = analizar(P, cat), [g, ...otros] = arbol(P, cat, A); assert.equal(otros.length, 0); assert.equal(g.it.tag, 'TM-00'); assert.equal(g.hijos[0].it.tag, 'ID-00');
+  assert.deepEqual(g.hijos[0].hijos.map(n => n.it.tag).sort(), ['TM-01', 'TM-02', 'TM-03', 'TM-04']);
+  const h = unilineal(P, cat, A, '', null); assert(h.length >= 1 && h.every(f => f.p.every(p => Object.values(p).every(v => typeof v !== 'number' || Number.isFinite(v)))));
+  const q = aQET(P, h, A, {}); assert.equal((q.xml || q).match(/<diagram /g).length, h.length);
+  console.log('unilineal OK', h.length, 'folios');
+}

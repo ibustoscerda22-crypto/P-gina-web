@@ -97,6 +97,7 @@ const vdf = o => add({ cat: 'Variadores', kind: 'vdf', sym: 'caja', mount: 'plat
 vdf({ id: 'vdf1', name: 'Variador 0,75 kW 380 V', desc: 'Variador compacto 0,75 kW', brand: 'Schneider ATV320', code: 'ATV320U07N4C', kw: '0,75 kW', w: 105, h: 143, d: 138, conf: true });
 vdf({ id: 'vdf2', name: 'Variador 2,2 kW 380 V', desc: 'Variador compacto 2,2 kW', brand: 'Schneider ATV320', code: 'ATV320U22N4C', kw: '2,2 kW', w: 140, h: 184, d: 158, conf: true });
 vdf({ id: 'pf525', pf: true, name: 'PowerFlex 525 marco A', desc: 'Variador 25B, montaje en riel o placa', brand: 'Allen-Bradley', code: '25B-D1P4N114', w: 72, h: 152, d: 172 });
+vdf({ id: 'pf525b', pf: true, name: 'PowerFlex 525 marco B, 10,5 A', desc: 'Variador 25B trifásico 400 V, montaje en riel o placa', brand: 'Allen-Bradley', code: '25B-D010N104', w: 87, h: 180, d: 172 });
 
 /* ---------- Servicios y puerta ---------- */
 add({ id: 'ench', cat: 'Servicios y puerta', kind: 'enchufe', sym: 'enchufe', prefix: 'TC', name: 'Enchufe riel DIN 2P+T 10/16 A', desc: 'Toma 2P+T Magic con adaptador riel DIN', brand: 'BTicino', code: '5180 + E80AM', w: 45, h: 85, d: 60, top: ['L', 'N', 'PE'], bot: [], sup: { L: 'L', N: 'NL' }, pe: ['PE'] });

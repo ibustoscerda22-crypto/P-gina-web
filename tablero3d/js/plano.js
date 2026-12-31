@@ -18,7 +18,7 @@ export class Hoja {
   t(x, y, s, h = 2.2, o = {}) { s = String(s ?? ''); if (s) this.p.push({ t: 't', x, y, s, h, a: o.a || 'i', rot: o.rot || 0, b: !!o.b, c: o.c || '#000' }); }
   fit(x, y, s, h, max, o) { s = String(s ?? ''); const m = Math.floor(max / (h * .56)); this.t(x, y, s.length > m ? s.slice(0, Math.max(1, m - 1)) + '…' : s, h, o); }
 }
-function marco(h, P, n, tot, fecha, T) {
+export function marco(h, P, n, tot, fecha, T) {
   h.r(5, 5, W - 10, H - 10, .5); h.r(X0, Y0, X1 - X0, Y1 - Y0, .35);
   const cw = (X1 - X0) / NC, rh = (Y1 - Y0) / NR;
   for (let i = 0; i < NC; i++) { h.t(X0 + cw * (i + .5), 10.6, i, 2.4, { a: 'm' }); if (i) h.l(X0 + cw * i, 5, X0 + cw * i, Y0, .15); }
