@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { localTerms, RAILH, nomItem } from './electrico.js';
+import { localTerms, RAILH, RIELES, nomItem } from './electrico.js';
 import { enPuerta, rating, COL } from './catalogo.js';
 import { Lienzo, F, puertos } from './frentes.js';
 
@@ -218,14 +218,22 @@ export function manilla(c, it, eje) {
   if (eje > 0) p.caja(8, 8, eje, x, y, -eje, '#aab1b9', .5, METAL); const G = p.grupo(), l = etiqueta([nomItem(it)], 30, 10); l.position.set(x, y - 47, 1.2); G.add(l); G.userData.item = it.id; return G;
 }
 /* ---------- estructura ---------- */
-export function riel(r) { const p = new Pieza(), L = r.len, c = '#c3c9cf'; p.caja(L, 25, 1, L / 2, 0, 0, c, .1, METAL); for (const s of [-1, 1]) { p.caja(L, 1, RAILH, L / 2, s * 12.5, 0, c, .1, METAL); p.caja(L, 5, 1, L / 2, s * 15, RAILH - 1, c, .1, METAL); } for (let x = 12; x < L - 12; x += 25) p.caja(15, 5.2, .3, x, 0, 1, '#4a515a', .1); const g = p.grupo(); g.position.set(r.x, r.y, 0); g.userData.rail = r.id; return g; }
+export function riel(r) { const p = new Pieza(), L = r.len, c = '#d3d7da', t = RIELES[r.tipo] || RIELES['35x7.5'], A = t.h / 2, P = t.d, G = r.tipo === 'G32';
+  p.caja(L, t.base, 1, L / 2, 0, 0, c, .1, METAL);
+  for (const s of [-1, 1]) { const y = s * t.base / 2, ala = (t.h - t.base) / 2; p.caja(L, 1, P, L / 2, y, 0, c, .1, METAL); if (G) { p.caja(L, s > 0 ? 6 : 4.5, 1, L / 2, y - s * (s > 0 ? 3 : 2.2), P - 1, c, .1, METAL); p.caja(L, 1, s > 0 ? 4 : 3, L / 2, y - s * (s > 0 ? 6 : 4.5), P - (s > 0 ? 4 : 3), c, .1, METAL); } else p.caja(L, ala, 1, L / 2, s * (A - ala / 2), P - 1, c, .1, METAL); }
+  for (let x = 12; x < L - 12; x += 25) p.caja(15, Math.min(5.2, t.base * .4), .3, x, 0, 1, '#4a515a', .1); const g = p.grupo(); g.position.set(r.x, r.y, 0); g.userData.rail = r.id; return g; }
 export function canaleta(d, tapa) {
   const p = new Pieza(), h = d.o === 'h', L = d.len, c = '#aab2bb', w = d.w, a = d.h, b = (l, an, al, x, y, z, k = c, o) => h ? p.caja(l, an, al, x, y, z, k, .1, o) : p.caja(an, l, al, y, x, z, k, .1, o);
   b(L, w, 1.4, L / 2, w / 2, 0); for (const y of [.8, w - .8]) { b(L, 1.6, a * .22, L / 2, y, 0); for (let x = 4; x < L - 3; x += 12.5) b(7.5, 1.6, a * .74, x + 2, y, a * .22); }
   const g = p.grupo(); if (tapa) { const t = new THREE.Mesh(new THREE.BoxGeometry(h ? L : w + 1, h ? w + 1 : L, 2), mat('#bcc4cc', { transparent: true, opacity: tapa === 'solida' ? 1 : .28, depthWrite: tapa === 'solida' })); t.position.set(h ? L / 2 : w / 2, h ? w / 2 : L / 2, a); t.renderOrder = 3; g.add(t); } g.position.set(d.x, d.y, 0); g.userData.duct = d.id; return g;
 }
-export function gabinete(e) { const p = new Pieza(), { w, h, d } = e, t = 1.8, z0 = -16, c = '#d9dcdf'; p.caja(w, h, 2.5, w / 2, h / 2, -2.6, '#cfd4d9', .1, { metalness: .5, roughness: .55 }); p.caja(w + 60, h + 60, t, w / 2, h / 2, z0, c, .1); for (const s of [0, 1]) { p.caja(t, h + 60, d, s ? w + 30 : -30, h / 2, z0, c, .1); p.caja(w + 60, t, d, w / 2, s ? h + 30 : -30, z0, c, .1); p.caja(12, h + 60, t, s ? w + 24 : -24, h / 2, z0 + d - t, c, .1); p.caja(w + 60, 12, t, w / 2, s ? h + 24 : -24, z0 + d - t, c, .1); } for (const x of [20, w - 20]) for (const y of [20, h - 20]) p.cil(5, 3, x, y, 0, '#7d848c', 'z', METAL, 6); const g = p.grupo(); g.traverse(m => { m.castShadow = false; }); return g; }
-export function puerta(e, modo) { const g = new THREE.Group(), m = new THREE.Mesh(new RoundedBoxGeometry(e.w + 60, e.h + 60, 14, 2, 4), mat('#d9dcdf', modo === 'cerrada' ? {} : { transparent: true, opacity: .16, depthWrite: false })); m.position.set(e.w / 2, e.h / 2, 0); m.renderOrder = 4; g.add(m); const p = new Pieza(); p.cil(8, 6, e.w + 12, e.h / 2, 7, '#3a3f47'); p.caja(2, 10, 1, e.w + 12, e.h / 2, 13, '#c9ced4', .1); g.add(p.grupo()); return g; }
+export function gabinete(e) { const p = new Pieza(), { w, h, d } = e, t = 1.8, z0 = -16, c = '#cbd0cc'; p.caja(w + 60, h + 60, t, w / 2, h / 2, z0, c, .1); for (const s of [0, 1]) { p.caja(t, h + 60, d, s ? w + 30 : -30, h / 2, z0, c, .1); p.caja(w + 60, t, d, w / 2, s ? h + 30 : -30, z0, c, .1); p.caja(12, h + 60, t, s ? w + 24 : -24, h / 2, z0 + d - t, c, .1); p.caja(w + 60, 12, t, w / 2, s ? h + 24 : -24, z0 + d - t, c, .1); } for (const x of [20, w - 20]) for (const y of [20, h - 20]) p.cil(5, 3, x, y, 0, '#7d848c', 'z', METAL, 6); const g = p.grupo(); g.traverse(m => { m.castShadow = false; }); return g; }
+export function puerta(e, modo) { // puerta de una hoja con burlete perimetral y dos cerraduras de un cuarto de vuelta
+  const g = new THREE.Group(), m = new THREE.Mesh(new RoundedBoxGeometry(e.w + 60, e.h + 60, 14, 2, 4), mat('#cbd0cc', modo === 'cerrada' ? {} : { transparent: true, opacity: .16, depthWrite: false })); m.position.set(e.w / 2, e.h / 2, 0); m.renderOrder = 4; g.add(m);
+  const p = new Pieza(); for (const y of [e.h * .2, e.h * .8]) { p.cil(13, 4, e.w + 8, y, 7, '#2b3038'); p.cil(9, 3, e.w + 8, y, 11, '#14161a'); p.caja(3, 11, 1.5, e.w + 8, y, 14, '#8b9299', .1); }
+  if (modo === 'cerrada') for (const [an, al, x, y] of [[e.w + 24, 4, e.w / 2, -12], [e.w + 24, 4, e.w / 2, e.h + 12], [4, e.h + 24, -12, e.h / 2], [4, e.h + 24, e.w + 12, e.h / 2]]) p.caja(an, al, 2, x, y, -9, '#25282c', .1);
+  g.add(p.grupo()); return g;
+}
 
 /* ---------- conductores ---------- */
 const TUB = new Map();

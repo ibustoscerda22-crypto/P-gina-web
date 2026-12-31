@@ -1,7 +1,7 @@
 // Listas de materiales, cables y punteras; lectura de BOM externos. Sin DOM.
 import { H07VK, OLFLEX } from './otros.js';
 import { BASE, FER, TERMINALES, POTNOM, codigo, rating } from './catalogo.js';
-import { unK, nomItem, puentes, tiraPuente } from './electrico.js';
+import { unK, nomItem, puentes, tiraPuente, tipoRiel } from './electrico.js';
 
 const mmTxt = m => String(m).replace('.', ',');
 // marcas de conductor que se pueden elegir en el proyecto; solo lleva código la que lo tiene verificado
@@ -15,7 +15,7 @@ export function materiales(P, cat, A, R) {
   const g = new Map(), put = (k, o, q) => { const x = g.get(k) || { ...o, cant: 0, tags: [] }; x.cant += q; if (o.tag) x.tags.push(o.tag); g.set(k, x); };
   const e = P.enc; put('gab', { sec: 'Gabinete', desc: `Gabinete metálico ${e.w}x${e.h}x${e.d} mm con placa de montaje`, marca: e.marca || '', cod: e.cod || '', un: 'un' }, 1);
   for (const it of P.items) { const c = cat.get(it.ref); if (!c) continue; const r = rating(c, it.o), cod = it.cod || codigo(c, it.o); const color = it.o?.color ? ` ${it.o.color}` : ''; put(c.id + r + color + cod, { sec: c.cat, desc: `${c.desc}${r && !['psu'].includes(c.kind) ? ' ' + r : ''}${color}`, marca: c.brand, cod, un: 'un', tag: nomItem(it) }, 1); }
-  for (const r of P.rails) put('riel', { sec: 'Estructura', desc: 'Riel DIN 35x7,5 mm', marca: '', cod: '', un: 'm' }, r.len / 1000);
+  for (const r of P.rails) put('riel' + (r.tipo || ''), { sec: 'Estructura', desc: `Riel ${tipoRiel(r).nombre} mm`.replace(' (TS35) mm', ' mm'), marca: '', cod: '', un: 'm' }, r.len / 1000);
   for (const d of P.ducts) put(`c${d.w}x${d.h}`, { sec: 'Estructura', desc: `Canaleta ranurada ${d.w}x${d.h} mm con tapa`, marca: '', cod: '', un: 'm' }, d.len / 1000);
   for (const it of P.items) if (it.pte) { const c = cat.get(it.ref); put('pte' + (c.puente || ''), { sec: 'Bornes y distribución', desc: 'Puente enchufable 2 polos', marca: c.brand, cod: c.puente || '', un: 'un' }, 1); }
   { const ya = new Set(), mm = new Map(); for (const { a, t } of puentes(P, cat)) { if (ya.has(a.id + t)) continue; const l = tiraPuente(P, cat, a, t), c = cat.get(a.ref); l.forEach(i => ya.add(i.id + t)); let n = l.length; if (c.puenteM) { mm.set(c, (mm.get(c) || 0) + n * c.w); continue; } while (n > 1) { const k = Math.min(10, n), cod = c.puenteN ? `${c.puenteN}${String(k).padStart(2, '0')}` : ''; put(`pt${c.id}${k}`, { sec: 'Bornes y distribución', desc: `Puente enchufable ${k} polos para ${c.name.toLowerCase()}`, marca: c.brand.split(' PLC')[0], cod, un: 'un' }, 1); n -= k - 1; } }

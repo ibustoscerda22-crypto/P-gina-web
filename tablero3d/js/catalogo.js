@@ -119,6 +119,7 @@ cam({ id: 'torre', sym: 'caja', prefix: 'TS', name: 'Torreta 3 colores + bocina'
 
 /* ---------- Estructura ---------- */
 add({ id: 'riel', cat: 'Estructura', kind: 'riel', estr: 'rail', name: 'Riel DIN 35x7,5', desc: 'Riel simétrico ranurado', w: 300, h: 35, d: 7.5 });
+for (const [id, riel, name, desc, h, d] of [['riel3515', '35x15', 'Riel DIN 35x15', 'Riel simétrico alto, para equipos pesados', 35, 15], ['riel15', '15x5.5', 'Riel DIN 15x5,5', 'Miniatura, para bornes y equipos pequeños', 15, 5.5], ['rielg32', 'G32', 'Riel G32', 'Perfil asimétrico para bornes', 32, 15]]) add({ id, cat: 'Estructura', kind: 'riel', estr: 'rail', riel, name, desc, w: 300, h, d });
 for (const [w, h] of [[25, 60], [40, 60], [40, 80], [60, 80], [80, 80]]) add({ id: `can${w}x${h}`, cat: 'Estructura', kind: 'canaleta', estr: 'duct', name: `Canaleta ranurada ${w}x${h}`, desc: `Canaleta PVC gris ${w} mm de ancho, ${h} mm de alto`, w: 300, h: w, d: h, cw: w, ch: h });
 
 equipos(add, { odd, pares, seq }); familias(add, { odd, pares, seq }); proteccion(add, { odd, pares, seq }); phoenix(add, { odd, pares, seq });

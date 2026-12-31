@@ -2,11 +2,14 @@
 import { AMP, corriente, FTEMP, MM, OD, POTCOL, POTNOM, rating } from './catalogo.js';
 
 export const RAILH = 7.5, FIELDY = -170;
+/* perfiles EN 60715 (y el G32 asimétrico): h = alto, d = fondo, base = ancho del fondo del perfil */
+export const RIELES = { '35x7.5': { nombre: 'DIN 35x7,5 (TS35)', h: 35, d: 7.5, base: 25 }, '35x15': { nombre: 'DIN 35x15 (TS35 alto)', h: 35, d: 15, base: 25 }, '15x5.5': { nombre: 'DIN 15x5,5 (TS15)', h: 15, d: 5.5, base: 9 }, G32: { nombre: 'G32 asimétrico', h: 32, d: 15, base: 29 } };
+export const tipoRiel = r => RIELES[r?.tipo] || RIELES['35x7.5'];
 
 /* ---------- geometría ---------- */
 // Coordenadas de placa: x a la derecha, y hacia arriba, origen en la esquina inferior izquierda; z sale de la placa.
 export function itemPos(P, it, c) {
-  if (c.mount === 'din') { const r = P.rails.find(r => r.id === it.rail); return { x: it.x, y: r ? r.y : it.y || 0, z: RAILH }; }
+  if (c.mount === 'din') { const r = P.rails.find(r => r.id === it.rail); return { x: it.x, y: r ? r.y : it.y || 0, z: tipoRiel(r).d }; }
   if (c.mount === 'field') return { x: it.x, y: FIELDY, z: 0 };
   if (c.mount === 'piso') return { x: it.x, y: -30, z: Math.round(P.enc.d / 2) - 16 }; // atraviesa el fondo del gabinete
   return { x: it.x, y: it.y, z: c.mount === 'door' ? P.enc.d - 2 : 0 }; // la puerta queda delante de la placa
@@ -383,7 +386,7 @@ export function revisar(P, cat, A, R) {
     for (const t of c.pe || []) if (!A.netOf(K(it.id, t)).wires.length) e(1, `${n}: falta la tierra (${t.trim()}).`, s);
     if (c.links && !c.sup && c.kind !== 'pulsador' && c.links.every(([a, b]) => !A.netOf(K(it.id, a)).wires.length && !A.netOf(K(it.id, b)).wires.length)) e(0, `${n} todavía no tiene conexiones.`, s);
     if (c.mount === 'din') { const r = P.rails.find(r => r.id === it.rail); if (r && (it.x - c.w / 2 < r.x - .5 || it.x + c.w / 2 > r.x + r.len + .5)) e(1, `${n} sobresale del riel.`, s); if (r) for (const d of P.ducts) if (d.o === 'h' && it.x > d.x && it.x < d.x + d.len) { const top = r.y + c.h / 2, bot = r.y - c.h / 2; if (top > d.y + 1 && bot < d.y + d.w - 1) { e(1, `${n} choca con una canaleta; separa el riel.`, s); break; } } }
-    if (c.mount !== 'field' && c.mount !== 'door' && c.d + RAILH + 20 > P.enc.d) e(1, `${n} mide ${c.d} mm de fondo y casi toca la puerta (gabinete de ${P.enc.d} mm).`, s);
+    if (c.mount !== 'field' && c.mount !== 'door' && c.d + (c.mount === 'din' ? tipoRiel(P.rails.find(r => r.id === it.rail)).d : 0) + 20 > P.enc.d) e(1, `${n} mide ${c.d} mm de fondo y casi toca la puerta (gabinete de ${P.enc.d} mm).`, s);
     if (c.mount === 'plate') for (const o of A.items) if (o.id < it.id && A.C(o).mount === 'plate') { const q = A.C(o); if (Math.abs(o.x - it.x) < (q.w + c.w) / 2 - .5 && Math.abs(o.y - it.y) < (q.h + c.h) / 2 - .5) e(1, `${n} se superpone con ${nomItem(o)}.`, s); }
     if (c.mount === 'plate') { const q = estorban(P, cat, it.x, it.y, c); if (q.length) e(1, `${n} queda encima de ${[...new Set(q.map(x => x.t))].join(' y ')}. Selecciónalo y usa «Hacerle espacio», o muévelo.`, s); }
   }
