@@ -1,9 +1,9 @@
 /* Botón «Tableros» para una simulación 3D (three.js global, eje Z arriba, en metros).
    Trae los tableros que el Diseñador envió a Google Drive (o un archivo descargado) y los coloca en la escena.
-   La simulación solo tiene que dejar su escena, su cámara y su clave en window.__tb = { sc, cam, id }.
+   La simulación solo tiene que dejar su escena (o el grupo con Z arriba), su cámara y su clave en window.__tb = { sc, cam, id, cv? }.
    De Drive muestra los tableros enviados a esa clave (y los enviados a «todas»). */
 (() => {
-  const BASE = 'https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/GLTFLoader.js', PRE = 'tablero3d--';
+  const PRE = 'tablero3d--';
   let mcp = null, db = null, cargador = null, puestos = [], espera = null;
   const el = (t, p = {}, h = []) => { const e = document.createElement(t); for (const [k, v] of Object.entries(p)) if (k === 'css') e.style.cssText = v; else e[k] = v; e.append(...h); return e; };
   const E = () => window.__tb;
@@ -17,7 +17,7 @@
     return u.slice().buffer;
   }
   async function modelo(buf) {
-    cargador ||= new Promise((si, no) => { if (THREE.GLTFLoader) return si(); document.head.append(el('script', { src: BASE, onload: si, onerror: () => { cargador = null; no(Error('No se pudo cargar el lector 3D')); } })); });
+    cargador ||= new Promise((si, no) => { if (THREE.GLTFLoader) return si(); document.head.append(el('script', { src: `https://cdn.jsdelivr.net/npm/three@0.${THREE.REVISION}.0/examples/js/loaders/GLTFLoader.js`, onload: si, onerror: () => { cargador = null; no(Error('No se pudo cargar el lector 3D')); } })); });
     await cargador;
     const g = await new Promise((si, no) => new THREE.GLTFLoader().parse(buf, '', si, no));
     const hijo = g.scene; hijo.rotation.x = Math.PI / 2; // glTF tiene la Y arriba; la simulación, la Z
@@ -46,13 +46,14 @@
   }
   addEventListener('keydown', e => { if (e.key === 'Escape' && espera) { espera = null; decir(''); } });
   let abajo = null;
-  const lienzo = () => [...document.querySelectorAll('canvas')].sort((a, b) => b.clientWidth * b.clientHeight - a.clientWidth * a.clientHeight)[0];
+  const lienzo = () => E().cv || [...document.querySelectorAll('canvas')].sort((a, b) => b.clientWidth * b.clientHeight - a.clientWidth * a.clientHeight)[0];
   const enLienzo = e => { const c = lienzo(); if (!c || e.target.closest?.('button,input,select,a,label,textarea,[data-tb]')) return null; const r = c.getBoundingClientRect(); return (e.target === c || c.parentElement.contains(e.target)) && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom ? r : null; };
   addEventListener('pointerdown', e => { abajo = enLienzo(e) ? [e.clientX, e.clientY] : null; }, true);
   addEventListener('pointerup', e => {
     const r = espera && abajo && enLienzo(e);
     if (!r || Math.hypot(e.clientX - abajo[0], e.clientY - abajo[1]) > 6) return; // arrastrar sigue moviendo la cámara
     const ray = new THREE.Raycaster(); ray.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2), E().cam);
+    ray.ray.applyMatrix4(E().sc.matrixWorld.clone().invert()); // por si la escena de la celda es un grupo girado
     const p = new THREE.Vector3(); if (!ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 0, 1), -espera.z), p)) return;
     const t = espera; espera = null; t.x = Math.round(p.x * 100) / 100; t.y = Math.round(p.y * 100) / 100; situar(t); guardar(t); pintar(); decir('');
   }, true);

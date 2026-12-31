@@ -315,7 +315,7 @@ function pintarMaq() {
   if (h !== antesMaq) $('#maq').innerHTML = antesMaq = h;
 }
 // Simulaciones que tienen el botón «Tableros»; la clave va en el nombre del archivo de Drive.
-const SIMS = { deltapack: 'Línea Deltapack', te: 'Línea de té', encajado: 'Encajado con dos robots en relevo', paletizado: 'Paletizado de dos celdas', salsas: 'Displays de salsas', todas: 'Todas las simulaciones' };
+const SIMS = { deltapack: 'Línea Deltapack', te: 'Línea de té', encajado: 'Encajado con dos robots en relevo', paletizado: 'Paletizado de dos celdas', salsas: 'Displays de salsas', 'celda-cp': 'Celda CompactPallet', 'sim-cp': 'Simulación CompactPallet', sopraval: 'Celda Sopraval PAT-060', snacks: 'Encajado de snacks', todas: 'Todas las simulaciones' };
 function dlgSim() {
   abrirD(`<h2 id="dlg-t">¿A qué simulación lo envío?</h2><p class="nota">Se guarda en tu Google Drive. En la simulación lo traes con «Tableros» y «Buscar en Drive».</p><div class="fila">${Object.entries(SIMS).map(([k, n]) => `<button class="bt${k === 'todas' ? '' : ' pri'}" id="sm-${k}" data-a="enviarSim" data-v="${k}">${n}</button>`).join('')}</div><div class="fila"><button class="bt" data-a="cerrar">Cancelar</button></div>`);
 }
